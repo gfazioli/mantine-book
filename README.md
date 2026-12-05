@@ -1,6 +1,6 @@
 # Mantine Book Component
 
-<img alt="Mantine Book" src="https://github.com/gfazioli/mantine-book/blob/master/logo.jpeg" />
+<img alt="Mantine Book" src="https://mantine-extensions.vercel.app/images/mantine-book.jpeg" />
 
 <div align="center">
 
