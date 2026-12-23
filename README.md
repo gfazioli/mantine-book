@@ -27,6 +27,12 @@ It requires **Mantine 9.x** and **React 19**.
 
 [Mantine Book](https://gfazioli.github.io/mantine-book/) renders a realistic iBooks-style book. `Book` stacks two-sided pages — each a `<Book.Page>` with `<Book.Page.Front>` and `<Book.Page.Back>` — that you turn by dragging any point of the free edge in any direction, or programmatically through the controlled `page` state. It offers two rendering paths: a pure-DOM **flat** reflection fold (the default, interactive at rest and SSR-safe) and a true 3D **rounded** WebGL curl with a lit specular ridge. Any JSX goes inside a face — text, images, MDX, even a canvas.
 
+## Video tutorial
+
+[![Add a flipbook to your page | Mantine Extensions Tutorial 31](https://i.ytimg.com/vi/cgPDAyRW9OM/maxresdefault.jpg)](https://www.youtube.com/watch?v=cgPDAyRW9OM)
+
+**Add a flipbook to your page** (2:28): install Book, give it sheets with a front and a back, put the cover first so that every drawing meets its other half, turn the pages by hand, curl the paper with the rounded variant, make the covers stiff with withCover, add Back and Next with page and onPageChange, and make the pages smaller on a phone. More in the [Mantine Extensions Tutorials](https://www.youtube.com/playlist?list=PLdYqZHmBU1Bk) playlist.
+
 ## Features
 
 - 📖 **Multi-page book**: stack any number of two-sided pages; drag the right half to turn forward, the left half to turn back — the page beneath shows through the curl
