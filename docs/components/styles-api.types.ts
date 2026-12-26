@@ -24,4 +24,7 @@ export type StylesApiData<Factory extends FactoryPayload> = (Factory['stylesName
   ? Selectors<Factory>
   : EmptyObject) &
   Vars<Factory['vars']> &
-  (Factory['stylesNames'] extends string ? Modifiers<Factory> : EmptyObject);
+  (Factory['stylesNames'] extends string ? Modifiers<Factory> : EmptyObject) & {
+    /** The name in the static classes and in `theme.components`, where it is not the component's own */
+    name?: string;
+  };

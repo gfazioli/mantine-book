@@ -2,6 +2,7 @@ import { CurlFactory } from '@gfazioli/mantine-book';
 import type { StylesApiData } from '../components/styles-api.types';
 
 export const BookPageStylesApi: StylesApiData<CurlFactory> = {
+  name: 'Curl',
   selectors: {
     root: 'Page play-zone (twice the page width) with 3D perspective; hosts the drag handlers — standalone it is the pointer surface, while inside a Book it is pass-through and the resting sheet receives the pointer',
     restSheet:

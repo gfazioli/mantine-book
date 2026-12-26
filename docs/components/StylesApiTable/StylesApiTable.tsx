@@ -8,6 +8,8 @@ import { VariablesTable } from './VariablesTable';
 import classes from './StylesApiTable.module.css';
 
 export interface StylesApiData {
+  /** The name in the static classes, where it is not the component's own */
+  name?: string;
   selectors: Record<string, string>;
   vars: Record<string, Record<string, string>>;
   modifiers: any[];
