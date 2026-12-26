@@ -1,0 +1,1514 @@
+# @gfazioli/mantine-book
+
+> A realistic iBooks-style book component for React, built on Mantine. Stack two-sided pages and turn them by dragging any point of the free edge in any direction — a pure-DOM reflection fold (flat) or a true 3D WebGL curl (rounded), with controlled page navigation.
+
+- Version: 1.0.20
+- Install: `npm install @gfazioli/mantine-book`
+- Import: `import { Book } from '@gfazioli/mantine-book';`
+- Styles, required once at the root of the application, after `@mantine/core/styles.css`: `import '@gfazioli/mantine-book/styles.css';`
+- Requires: @mantine/core >=9.0.0, @mantine/hooks >=9.0.0, react ^18.x || ^19.x, react-dom ^18.x || ^19.x
+- Documentation: https://gfazioli.github.io/mantine-book/
+- Source: https://github.com/gfazioli/mantine-book
+
+## Installation
+
+```bash
+npm install @gfazioli/mantine-book
+```
+
+After installation import package styles at the root of your application:
+
+```tsx
+import '@gfazioli/mantine-book/styles.css';
+```
+
+You can import styles within a layer `@layer mantine-book` by importing `@gfazioli/mantine-book/styles.layer.css` file.
+
+```tsx
+import '@gfazioli/mantine-book/styles.layer.css';
+```
+
+## Usage
+
+`Book` renders pages you can turn with a realistic iBooks-style page curl.
+Each `Book.Page` is the physical entity that turns: it always has two sides,
+declared as `Book.Page.Front` and `Book.Page.Back`. Grab any point of the
+page's free edge and drag in any direction to fold it. The play-zone is twice
+the page width: the page rests in the right half and sweeps toward the spine
+(the centre) as it curls; once turned, it rests in the left half and folds
+back the other way. The simplest book is a single page:
+
+`Demo.tsx`:
+
+```tsx
+import { Book } from '@gfazioli/mantine-book';
+import { Face } from './Face';
+
+function Demo() {
+  return (
+    <Book width={300} height={420}>
+      <Book.Page>
+        <Book.Page.Front>
+          <Face label="Front A" color="#4263eb" />
+        </Book.Page.Front>
+        <Book.Page.Back>
+          <Face label="Back B" color="#e8590c" />
+        </Book.Page.Back>
+      </Book.Page>
+    </Book>
+  );
+}
+```
+
+`Face.tsx`:
+
+```tsx
+export function Face({ label, color }: { label: string; color: string }) {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: 36,
+        fontWeight: 700,
+        color: '#fff',
+        background: color,
+      }}
+    >
+      {label}
+    </div>
+  );
+}
+```
+
+## Video tutorial
+
+[Add a flipbook to your page](https://www.youtube.com/watch?v=cgPDAyRW9OM): Install Book, give it sheets with a front and a back, put the cover first so that every drawing meets its other half, turn the pages by hand, curl the paper with the rounded variant, make the covers stiff with withCover, add Back and Next with page and onPageChange, and make the pages smaller on a phone.
+
+## Faces
+
+A page has two faces, declared as compound children: `Book.Page.Front` (the
+resting side) and `Book.Page.Back` (revealed as the page turns). Each face
+can hold any React node — text, images, MDX, even a `<canvas>` — rendered once
+and owned by React, so event handlers inside a face stay alive.
+
+`Book.Page.Back` is optional: omit it and the back renders blank (filled with
+the page background). Toggle it below:
+
+`Demo.tsx`:
+
+```tsx
+import { Book } from '@gfazioli/mantine-book';
+import { Face } from './Face';
+
+function Demo() {
+  return (
+    <Book width={260} height={360}>
+      <Book.Page>
+        <Book.Page.Front>
+          <Face label="Front A" color="#4263eb" />
+        </Book.Page.Front>
+        <Book.Page.Back>
+          <Face label="Back B" color="#e8590c" />
+        </Book.Page.Back>
+      </Book.Page>
+    </Book>
+  );
+}
+```
+
+`Face.tsx`:
+
+```tsx
+export function Face({ label, color }: { label: string; color: string }) {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: 36,
+        fontWeight: 700,
+        color: '#fff',
+        background: color,
+      }}
+    >
+      {label}
+    </div>
+  );
+}
+```
+
+## Content and alignment
+
+Each face clips overflow and centers smaller content by default. Use the
+`align` prop on the `Book` for every face, or per-face on `Book.Page.Front` /
+`Book.Page.Back` to override. It accepts `{ horizontal, vertical }`, each one
+of `start` / `center` / `end`, and only affects content smaller than the face:
+
+```tsx
+import { Book } from '@gfazioli/mantine-book';
+
+/** Content smaller than the face, so its placement is visible. */
+function Chip({ label }: { label: string }) {
+  return (
+    <div
+      style={{
+        padding: '10px 18px',
+        borderRadius: 8,
+        background: '#4263eb',
+        color: '#fff',
+        fontWeight: 700,
+      }}
+    >
+      {label}
+    </div>
+  );
+}
+
+function Demo() {
+  return (
+    <Book width={260} height={360} pageBackground="#f1f3f5" align={{ horizontal: 'center', vertical: 'center' }}>
+      <Book.Page>
+        <Book.Page.Front>
+          <Chip label="Front" />
+        </Book.Page.Front>
+        <Book.Page.Back>
+          <Chip label="Back" />
+        </Book.Page.Back>
+      </Book.Page>
+    </Book>
+  );
+}
+```
+
+### Media content
+
+`img`, `svg`, `video` and `canvas` are automatically scaled to fit the face
+(`object-fit: contain`), so oversized artwork is letterboxed rather than
+cropped — or size them to the face with `object-fit: cover` for a full-page
+image:
+
+```tsx
+import { Book } from '@gfazioli/mantine-book';
+
+function Demo() {
+  // For a full-page image, size it to the face and switch to cover:
+  const imgStyle = { width: '100%', height: '100%', objectFit: 'cover' } as const;
+
+  return (
+    <Book width={260} height={360}>
+      <Book.Page>
+        <Book.Page.Front>
+          {/* crossOrigin keeps the snapshot origin-clean for the rounded variant */}
+          <img
+            src="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-7.png"
+            alt="Front cover artwork"
+            crossOrigin="anonymous"
+            style={imgStyle}
+          />
+        </Book.Page.Front>
+        <Book.Page.Back>
+          <img
+            src="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-8.png"
+            alt="Back cover artwork"
+            crossOrigin="anonymous"
+            style={imgStyle}
+          />
+        </Book.Page.Back>
+      </Book.Page>
+    </Book>
+  );
+}
+```
+
+## Variants and curl shape
+
+The page turn ships two rendering paths, selected with the `variant` prop
+(set it on the Book for every page, or per page to mix them):
+
+| variant | Renderer | Notes |
+| --- | --- | --- |
+| flat (default) | Pure-DOM reflection fold (CSS clip-path + gradient) | Fully interactive at rest, SSR-safe, the universal fallback |
+| rounded | True 3D curl drawn on a WebGL canvas | Faces are a static snapshot during the curl; the wrap tightness is set by curlRadius |
+
+The default `flat` variant needs no canvas and works everywhere. If WebGL is
+unavailable or a face snapshot fails, `rounded` falls back to `flat`
+automatically, so it is always safe to opt in. Switch the variant and drag the
+page to compare them:
+
+`Demo.tsx`:
+
+```tsx
+import { Book } from '@gfazioli/mantine-book';
+import { Face } from './Face';
+
+function Demo() {
+  return (
+    <Book variant="rounded" width={260} height={360}>
+      <Book.Page>
+        <Book.Page.Front>
+          <Face label="Front A" color="#4263eb" />
+        </Book.Page.Front>
+        <Book.Page.Back>
+          <Face label="Back B" color="#e8590c" />
+        </Book.Page.Back>
+      </Book.Page>
+    </Book>
+  );
+}
+```
+
+`Face.tsx`:
+
+```tsx
+export function Face({ label, color }: { label: string; color: string }) {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: 36,
+        fontWeight: 700,
+        color: '#fff',
+        background: color,
+      }}
+    >
+      {label}
+    </div>
+  );
+}
+```
+
+### Curl radius
+
+`curlRadius` (rounded only, in px, default ~0.32 × width) sets how tightly the
+page wraps: a smaller radius makes a tight roll that turns the page sooner, a
+larger one a gentle, loose curl. Drag the slider, then drag the page:
+
+`Demo.tsx`:
+
+```tsx
+import { Book } from '@gfazioli/mantine-book';
+import { Face } from './Face';
+
+function Demo() {
+  return (
+    <Book variant="rounded" curlRadius={90} width={260} height={360}>
+      <Book.Page>
+        <Book.Page.Front>
+          <Face label="Front A" color="#4263eb" />
+        </Book.Page.Front>
+        <Book.Page.Back>
+          <Face label="Back B" color="#e8590c" />
+        </Book.Page.Back>
+      </Book.Page>
+    </Book>
+  );
+}
+```
+
+`Face.tsx`:
+
+```tsx
+export function Face({ label, color }: { label: string; color: string }) {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: 36,
+        fontWeight: 700,
+        color: '#fff',
+        background: color,
+      }}
+    >
+      {label}
+    </div>
+  );
+}
+```
+
+## Dimensions
+
+`width` and `height` size the pages in CSS px, set once on the Book and
+applied to every page. The interactive **play-zone is twice the width**: the
+pages rest in the right half and the curl sweeps left toward the spine, so a
+`width={260}` book occupies a `520px`-wide box.
+
+`Demo.tsx`:
+
+```tsx
+import { Book } from '@gfazioli/mantine-book';
+import { Face } from './Face';
+
+function Demo() {
+  // The play-zone is 2 x width: the page rests in the right half and the
+  // curl sweeps left toward the spine (the centre).
+  return (
+    <Book width={240} height={340}>
+      <Book.Page>
+        <Book.Page.Front>
+          <Face label="Front A" color="#4263eb" />
+        </Book.Page.Front>
+        <Book.Page.Back>
+          <Face label="Back B" color="#e8590c" />
+        </Book.Page.Back>
+      </Book.Page>
+    </Book>
+  );
+}
+```
+
+`Face.tsx`:
+
+```tsx
+export function Face({ label, color }: { label: string; color: string }) {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: 36,
+        fontWeight: 700,
+        color: '#fff',
+        background: color,
+      }}
+    >
+      {label}
+    </div>
+  );
+}
+```
+
+## Multi-page books
+
+Stack several pages and the Book behaves like a real book. Drag the right
+half to turn the current page forward and the left half to turn the previous
+one back. While a page curls, the page beneath shows through — the next one
+going forward, the previous one going back. Visual and gesture props set on
+the Book (variant, shadows, timings…) are inherited by every page via
+optional context, and any page can override them locally.
+
+The page state follows the usual Mantine controlled/uncontrolled pattern:
+`page` + `onPageChange` for controlled, `defaultPage` for uncontrolled. The
+index counts faces: page `i` has its front at `2i` and its back at `2i + 1`,
+so `0` shows the closed book and `1` shows the first page turned. Both faces
+of a spread are equivalent as a setter; `onPageChange` reports the first
+visible face in reading order.
+
+`Demo.tsx`:
+
+```tsx
+import { useState } from 'react';
+import { Book } from '@gfazioli/mantine-book';
+import { Badge, Stack } from '@mantine/core';
+import { Face } from './Face';
+
+// One color pair per page so the stack order reads at a glance.
+const PAGES = [
+  { front: '#4263eb', back: '#3b5bdb' },
+  { front: '#e8590c', back: '#d9480f' },
+  { front: '#2f9e44', back: '#2b8a3e' },
+  { front: '#9c36b5', back: '#862e9c' },
+];
+
+function Demo() {
+  const [page, setPage] = useState(0);
+  const lastFace = PAGES.length * 2 - 1;
+
+  return (
+    <Stack align="center" gap="md">
+      <Book width={260} height={360} onPageChange={setPage}>
+        {PAGES.map((colors, index) => (
+          <Book.Page key={index}>
+            <Book.Page.Front>
+              <Face label={`Page ${index * 2 + 1}`} color={colors.front} />
+            </Book.Page.Front>
+            <Book.Page.Back>
+              <Face label={`Page ${index * 2 + 2}`} color={colors.back} />
+            </Book.Page.Back>
+          </Book.Page>
+        ))}
+      </Book>
+      <Badge variant="light" size="lg">
+        page {page} / {lastFace}
+      </Badge>
+    </Stack>
+  );
+}
+```
+
+`Face.tsx`:
+
+```tsx
+export function Face({ label, color }: { label: string; color: string }) {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: 36,
+        fontWeight: 700,
+        color: '#fff',
+        background: color,
+      }}
+    >
+      {label}
+    </div>
+  );
+}
+```
+
+### Data-driven pages
+
+Instead of children, pass a `pages` array of `{ front, back, props? }`
+objects — handy when the book is built from data (a gallery, a CMS, a PDF
+manifest). The optional `props` entry carries per-page overrides and wins
+over the Book's inherited props:
+
+`Demo.tsx`:
+
+```tsx
+import { Book, type BookPageData } from '@gfazioli/mantine-book';
+import { Face } from './Face';
+
+const pages: BookPageData[] = [
+  {
+    front: <Face label="Cover" color="#4263eb" />,
+    back: <Face label="Intro" color="#3b5bdb" />,
+  },
+  {
+    front: <Face label="Chapter 1" color="#e8590c" />,
+    back: <Face label="Chapter 2" color="#d9480f" />,
+  },
+  {
+    front: <Face label="Gallery" color="#2f9e44" />,
+    back: <Face label="Credits" color="#2b8a3e" />,
+    // the optional props entry carries per-page overrides and wins over
+    // the Book's inherited props, e.g. props: { variant: 'flat' }
+  },
+];
+
+function Demo() {
+  return <Book width={260} height={360} pages={pages} />;
+}
+```
+
+`Face.tsx`:
+
+```tsx
+export function Face({ label, color }: { label: string; color: string }) {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: 36,
+        fontWeight: 700,
+        color: '#fff',
+        background: color,
+      }}
+    >
+      {label}
+    </div>
+  );
+}
+```
+
+### Standalone page
+
+A `Book.Page` also works on its own, outside any `Book` — it sizes itself
+with its own `width` / `height` and turns like a single sheet (standalone,
+the whole play-zone is the grab surface; `grabZone="sheet"` restricts the
+grab to the resting page itself). The resting side is also controllable:
+pass `flipped` together with `onFlip` and an external change runs the same
+animated turn as a drag. Inside a `Book`, the book's `width` / `height`
+apply to every page instead:
+
+`Demo.tsx`:
+
+```tsx
+import { Book } from '@gfazioli/mantine-book';
+import { Face } from './Face';
+
+function Demo() {
+  // Outside a <Book> a page stands alone and sizes itself.
+  return (
+    <Book.Page width={300} height={420}>
+      <Book.Page.Front>
+        <Face label="Front A" color="#4263eb" />
+      </Book.Page.Front>
+      <Book.Page.Back>
+        <Face label="Back B" color="#e8590c" />
+      </Book.Page.Back>
+    </Book.Page>
+  );
+}
+```
+
+`Face.tsx`:
+
+```tsx
+export function Face({ label, color }: { label: string; color: string }) {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: 36,
+        fontWeight: 700,
+        color: '#fff',
+        background: color,
+      }}
+    >
+      {label}
+    </div>
+  );
+}
+```
+
+## External navigation
+
+Because `page` is controlled, the book can be driven entirely from outside —
+arrows, a pagination, keyboard shortcuts. A programmatic page change runs the
+same settle animation as a completed drag: `turnOrigin` picks the simulated
+grab point — `bottom` or `top` curl from that corner with a diagonal crease,
+`middle` folds the page straight over — and `flippingTime` sets the speed
+(tune both below). Dragging the pages keeps working alongside the controls.
+
+Turns are **queued, one page in flight at a time**: rapid clicks or key
+presses never overlap two animations — they accumulate and the book riffles
+through them in order, compressing the per-page duration on long jumps so
+the whole run fits the `riffleDuration` budget (one second by default —
+slow it down below to watch every page go by). The in-between pages of a
+riffle turn with the flat fold whatever the variant — at riffle speed the
+curl is indistinguishable, and the flat path keeps long runs smooth — while
+the final landing page turns with the book's variant. Try hammering the
+next arrow.
+
+`Demo.tsx`:
+
+```tsx
+import { useState } from 'react';
+import { Book, type BookPageData } from '@gfazioli/mantine-book';
+import { Stack } from '@mantine/core';
+import { Face } from './Face';
+import { Pager } from './Pager';
+
+const COLORS = [
+  { front: '#4263eb', back: '#3b5bdb' },
+  { front: '#e8590c', back: '#d9480f' },
+  { front: '#2f9e44', back: '#2b8a3e' },
+  { front: '#9c36b5', back: '#862e9c' },
+];
+
+const pages: BookPageData[] = COLORS.map((colors, index) => ({
+  front: <Face label={`Page ${index * 2 + 1}`} color={colors.front} />,
+  back: <Face label={`Page ${index * 2 + 2}`} color={colors.back} />,
+}));
+
+function Demo() {
+  const [page, setPage] = useState(0);
+
+  return (
+    <Stack align="center" gap="md">
+      <Book width={260} height={360} page={page} onPageChange={setPage} pages={pages} />
+      <Pager page={page} pageCount={pages.length} onChange={setPage} />
+    </Stack>
+  );
+}
+```
+
+`Pager.tsx`:
+
+```tsx
+import { ActionIcon, Badge, Group, UnstyledButton } from '@mantine/core';
+import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
+
+/**
+ * Arrows + one dot per reachable spread + a page badge. Clicking a far dot
+ * riffles through every page in between (turns are queued, one page in
+ * flight at a time).
+ */
+export function Pager({
+  page,
+  pageCount,
+  onChange,
+}: {
+  page: number;
+  pageCount: number;
+  onChange: (page: number) => void;
+}) {
+  const lastFace = pageCount * 2 - 1;
+  const dotFaces = [0, ...Array.from({ length: pageCount }, (_, index) => index * 2 + 1)];
+  const activeDot = Math.ceil(page / 2);
+
+  return (
+    <>
+      <Group justify="center" gap="md">
+        <ActionIcon
+          variant="default"
+          radius="xl"
+          size="lg"
+          aria-label="Previous page"
+          disabled={page === 0}
+          onClick={() => onChange(Math.max(0, page - 2))}
+        >
+          <IconChevronLeft size={18} />
+        </ActionIcon>
+        <Group gap={8}>
+          {dotFaces.map((face, index) => (
+            <UnstyledButton
+              key={face}
+              aria-label={index === 0 ? 'Closed book' : `Spread ${index}`}
+              aria-current={index === activeDot ? 'page' : undefined}
+              onClick={() => onChange(face)}
+              style={{
+                width: 12,
+                height: 12,
+                borderRadius: '50%',
+                transition: 'background-color 150ms ease, transform 150ms ease',
+                transform: index === activeDot ? 'scale(1.25)' : undefined,
+                backgroundColor:
+                  index === activeDot
+                    ? 'var(--mantine-primary-color-filled)'
+                    : 'var(--mantine-color-default-border)',
+              }}
+            />
+          ))}
+        </Group>
+        <ActionIcon
+          variant="default"
+          radius="xl"
+          size="lg"
+          aria-label="Next page"
+          disabled={page === lastFace}
+          onClick={() => onChange(page === 0 ? 1 : Math.min(lastFace, page + 2))}
+        >
+          <IconChevronRight size={18} />
+        </ActionIcon>
+      </Group>
+
+      <Badge variant="light" size="lg" w={110} ta="center">
+        page {page} / {lastFace}
+      </Badge>
+    </>
+  );
+}
+```
+
+`Face.tsx`:
+
+```tsx
+export function Face({ label, color }: { label: string; color: string }) {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: 36,
+        fontWeight: 700,
+        color: '#fff',
+        background: color,
+      }}
+    >
+      {label}
+    </div>
+  );
+}
+```
+
+## Covers
+
+`withCover` treats the book as a physical bound volume. The **first and
+last pages turn rigid** — the whole sheet rotates flat around the spine
+under the play-zone perspective, like a hard cover, while the inner pages
+keep their soft curl (a page can opt in or out with its own `hard` prop).
+Rigid pages are pure DOM — no WebGL even in a `rounded` book, so covers are
+always crisp and cost nothing on the GPU. And the **closed book is
+compact**: at either end the single visible page is centered on the
+play-zone, sliding into the two-page spread as the cover opens — the slide
+is a CSS transition, disabled under `prefers-reduced-motion`. Drag the cover
+slowly to feel the difference: it stays flat all the way over.
+
+`Demo.tsx`:
+
+```tsx
+import { useState } from 'react';
+import { Book, type BookPageData } from '@gfazioli/mantine-book';
+import { Stack } from '@mantine/core';
+import { Cover, Paper } from './BookFaces';
+import { Pager } from './Pager';
+
+const pages: BookPageData[] = [
+  { front: <Cover title="The Book" subtitle="a Mantine extension" />, back: <Paper label="i" tone={1} /> },
+  { front: <Paper label="1" />, back: <Paper label="2" tone={1} /> },
+  { front: <Paper label="3" />, back: <Paper label="4" tone={1} /> },
+  { front: <Paper label="ii" tone={1} />, back: <Cover title="The End" subtitle="back cover" /> },
+];
+
+function Demo() {
+  const [page, setPage] = useState(0);
+
+  return (
+    <Stack align="center" gap="md">
+      {/* withCover: the first and last pages turn RIGID around the spine
+          (hard covers — no curl), and the CLOSED book is compact: centered
+          on the play-zone, sliding into the spread as the cover opens. */}
+      <Book withCover width={240} height={340} page={page} onPageChange={setPage} pages={pages} />
+      <Pager page={page} pageCount={pages.length} onChange={setPage} />
+    </Stack>
+  );
+}
+```
+
+`Pager.tsx`:
+
+```tsx
+import { ActionIcon, Group } from '@mantine/core';
+import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
+
+/** Prev/next arrows: one spread per click (0 → 1 opens the cover). */
+export function Pager({
+  page,
+  pageCount,
+  onChange,
+}: {
+  page: number;
+  pageCount: number;
+  onChange: (page: number) => void;
+}) {
+  const lastFace = pageCount * 2 - 1;
+
+  return (
+    <Group justify="center" gap="md">
+      <ActionIcon
+        variant="default"
+        radius="xl"
+        size="lg"
+        aria-label="Previous page"
+        disabled={page === 0}
+        onClick={() => onChange(Math.max(0, page - 2))}
+      >
+        <IconChevronLeft size={18} />
+      </ActionIcon>
+      <ActionIcon
+        variant="default"
+        radius="xl"
+        size="lg"
+        aria-label="Next page"
+        disabled={page === lastFace}
+        onClick={() => onChange(page === 0 ? 1 : Math.min(lastFace, page + 2))}
+      >
+        <IconChevronRight size={18} />
+      </ActionIcon>
+    </Group>
+  );
+}
+```
+
+`BookFaces.tsx`:
+
+```tsx
+/** An inner paper page: warm paper tone, dark ink page number. */
+export function Paper({ label, tone = 0 }: { label: string; tone?: 0 | 1 }) {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: 44,
+        fontWeight: 600,
+        fontFamily: 'Georgia, serif',
+        color: '#6b5d49',
+        background: tone === 0 ? '#fbf5e6' : '#f2ebd9',
+        border: '1px solid #e4dcc6',
+        boxSizing: 'border-box',
+      }}
+    >
+      {label}
+    </div>
+  );
+}
+
+/** A hard-cover face: dark leather-ish board with a centred title. */
+export function Cover({ title, subtitle }: { title: string; subtitle?: string }) {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        background: 'linear-gradient(135deg, #4a2410 0%, #2b1408 100%)',
+        color: '#e9d8a6',
+        border: '6px solid #1d0d05',
+        boxSizing: 'border-box',
+        textAlign: 'center',
+        padding: 16,
+      }}
+    >
+      <div style={{ fontSize: 22, fontWeight: 700, fontFamily: 'Georgia, serif' }}>{title}</div>
+      {subtitle ? <div style={{ fontSize: 12, opacity: 0.75 }}>{subtitle}</div> : null}
+    </div>
+  );
+}
+```
+
+## Large books
+
+The page stack is built to scale: a page costs its resting DOM and nothing
+more. With `variant="rounded"` the whole book shares **one WebGL context**
+(created lazily on the first turn), and only the touchable spread keeps its
+face snapshots warm — a buried page captures on demand the moment its turn
+starts, and the in-between steps of a riffle skip the WebGL pipeline
+entirely. The per-page `warmSnapshots` prop exposes that same switch for a
+standalone page. So the 100-page book below costs the same GPU resources as
+a single sheet — each page's hue advances by the golden angle, so
+neighbouring pages contrast strongly while the whole book still spans the
+color wheel. Drag the slider for a long riffle:
+
+`Demo.tsx`:
+
+```tsx
+import { useState } from 'react';
+import { Book, type BookPageData } from '@gfazioli/mantine-book';
+import { Stack } from '@mantine/core';
+import { Face } from './Face';
+import { Pager } from './Pager';
+
+const PAGE_COUNT = 100;
+const GOLDEN_ANGLE = 137.508;
+
+// Hue advances by the golden angle per page: adjacent pages contrast
+// strongly while the whole book still covers the color wheel evenly.
+const pages: BookPageData[] = Array.from({ length: PAGE_COUNT }, (_, index) => {
+  const hue = Math.round((index * GOLDEN_ANGLE) % 360);
+  return {
+    front: <Face label={`${index * 2 + 1}`} color={`hsl(${hue} 62% 46%)`} />,
+    back: <Face label={`${index * 2 + 2}`} color={`hsl(${hue} 62% 32%)`} />,
+  };
+});
+
+function Demo() {
+  const [page, setPage] = useState(0);
+
+  return (
+    <Stack align="center" gap="md">
+      <Book variant="rounded" riffleDuration={1500} width={220} height={300} page={page} onPageChange={setPage} pages={pages} />
+      <Pager page={page} pageCount={PAGE_COUNT} onChange={setPage} sliderWidth={440} />
+    </Stack>
+  );
+}
+```
+
+`Pager.tsx`:
+
+```tsx
+import { useState } from 'react';
+import { ActionIcon, Badge, Group, Slider } from '@mantine/core';
+import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
+
+/**
+ * Arrows + page badge + a spread slider. The slider tracks locally while
+ * dragging and commits on release, so a big jump arrives as ONE riffle
+ * instead of one per dragged-through value.
+ */
+export function Pager({
+  page,
+  pageCount,
+  onChange,
+  sliderWidth,
+}: {
+  page: number;
+  pageCount: number;
+  onChange: (page: number) => void;
+  sliderWidth?: number;
+}) {
+  const lastFace = pageCount * 2 - 1;
+  const [draggedSpread, setDraggedSpread] = useState<number | null>(null);
+  const activeSpread = Math.ceil(page / 2);
+
+  return (
+    <>
+      <Group justify="center" gap="md">
+        <ActionIcon
+          variant="default"
+          radius="xl"
+          size="lg"
+          aria-label="Previous page"
+          disabled={page === 0}
+          onClick={() => onChange(Math.max(0, page - 2))}
+        >
+          <IconChevronLeft size={18} />
+        </ActionIcon>
+        <Badge variant="light" size="lg" w={130} ta="center">
+          page {page} / {lastFace}
+        </Badge>
+        <ActionIcon
+          variant="default"
+          radius="xl"
+          size="lg"
+          aria-label="Next page"
+          disabled={page === lastFace}
+          onClick={() => onChange(page === 0 ? 1 : Math.min(lastFace, page + 2))}
+        >
+          <IconChevronRight size={18} />
+        </ActionIcon>
+      </Group>
+
+      <Slider
+        w={sliderWidth}
+        min={0}
+        max={pageCount}
+        value={draggedSpread ?? activeSpread}
+        onChange={setDraggedSpread}
+        onChangeEnd={(spread) => {
+          setDraggedSpread(null);
+          onChange(spread === 0 ? 0 : spread * 2 - 1);
+        }}
+        label={(spread) =>
+          spread === 0
+            ? 'Closed'
+            : spread === pageCount
+              ? `Page ${pageCount * 2}`
+              : `Pages ${spread * 2}-${spread * 2 + 1}`
+        }
+      />
+    </>
+  );
+}
+```
+
+`Face.tsx`:
+
+```tsx
+export function Face({ label, color }: { label: string; color: string }) {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: 36,
+        fontWeight: 700,
+        color: '#fff',
+        background: color,
+      }}
+    >
+      {label}
+    </div>
+  );
+}
+```
+
+## Shadows and lighting
+
+`shadowOpacity` (0–1) controls how strongly the lifting page is shaded as it
+curves away from the light, and `shadowColor` (a `MantineColor` or any CSS
+color) tints that shadow. Both apply to **either variant**.
+
+On top of the shadow, the `rounded` variant also **lights its own 3D surface**:
+a Lambert term darkens the curve, a tight specular ridge highlights the apex,
+and the light automatically follows the direction you fold so the gloss reads
+in both turn directions. This lighting needs no configuration — it is part of
+the 3D render, which is why there is no separate lighting control.
+
+`Demo.tsx`:
+
+```tsx
+import { Book } from '@gfazioli/mantine-book';
+import { Face } from './Face';
+
+function Demo() {
+  return (
+    <Book shadowOpacity={0.5} shadowColor="#1a1b1e" width={260} height={360}>
+      <Book.Page>
+        <Book.Page.Front>
+          <Face label="Front A" color="#4263eb" />
+        </Book.Page.Front>
+        <Book.Page.Back>
+          <Face label="Back B" color="#e8590c" />
+        </Book.Page.Back>
+      </Book.Page>
+    </Book>
+  );
+}
+```
+
+`Face.tsx`:
+
+```tsx
+export function Face({ label, color }: { label: string; color: string }) {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: 36,
+        fontWeight: 700,
+        color: '#fff',
+        background: color,
+      }}
+    >
+      {label}
+    </div>
+  );
+}
+```
+
+## Page background and reveal
+
+`pageBackground` (a `MantineColor` or any CSS color) fills each face behind its
+content, so transparent content sits on a solid page.
+
+`revealBackground` paints what the curl **uncovers**. On the `Book` it is the
+inside cover: a base under the whole stack, visible where no page rests (the
+left half before the first turn, the right half past the last) and through
+the curl of the first and last page — between two inner pages the natural
+reveal is the next page itself. On a single `Book.Page` it paints a layer
+under that page only, for standalone peel effects.
+
+```tsx
+import { Book } from '@gfazioli/mantine-book';
+
+/** Transparent content so the page background shows through. */
+function Label({ text }: { text: string }) {
+  return <div style={{ fontSize: 32, fontWeight: 700, color: '#1a1b1e' }}>{text}</div>;
+}
+
+function Demo() {
+  return (
+    // revealBackground = the "inside cover" painted under the whole stack:
+    // visible where no page rests and through the curl of the first/last page
+    <Book pageBackground="#fff9db" revealBackground="#343a40" width={260} height={360}>
+      <Book.Page>
+        <Book.Page.Front>
+          <Label text="Front" />
+        </Book.Page.Front>
+        <Book.Page.Back>
+          <Label text="Back" />
+        </Book.Page.Back>
+      </Book.Page>
+    </Book>
+  );
+}
+```
+
+## Interaction and release
+
+When you release a drag the page settles with an animation over `flippingTime`
+ms. `flipThreshold` (0–100, percent of a full turn) is the cutoff: drag past it
+and the page completes the turn; below it, it settles back to rest. `disabled`
+removes the drag interaction entirely — on the Book for every page, or on a
+single `Book.Page` to pin just that one.
+
+`Demo.tsx`:
+
+```tsx
+import { Book } from '@gfazioli/mantine-book';
+import { Face } from './Face';
+
+function Demo() {
+  // On release: drag past flipThreshold (% of a full turn) and the page
+  // settles open over flippingTime ms; below it, it settles back to rest.
+  return (
+    <Book width={260} height={360}>
+      <Book.Page>
+        <Book.Page.Front>
+          <Face label="Front A" color="#4263eb" />
+        </Book.Page.Front>
+        <Book.Page.Back>
+          <Face label="Back B" color="#e8590c" />
+        </Book.Page.Back>
+      </Book.Page>
+    </Book>
+  );
+}
+```
+
+`Face.tsx`:
+
+```tsx
+export function Face({ label, color }: { label: string; color: string }) {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: 36,
+        fontWeight: 700,
+        color: '#fff',
+        background: color,
+      }}
+    >
+      {label}
+    </div>
+  );
+}
+```
+
+## Touch gestures
+
+On touch devices the page turn also recognizes a **swipe** — a quick flick
+that completes the turn even when you release *below* `flipThreshold`. A
+gesture counts as a swipe only when it travels at least `swipeDistance` px in
+under `swipeTimeThreshold` ms, so raising `swipeDistance` (or lowering
+`swipeTimeThreshold`) demands a longer / faster flick.
+
+`mobileScrollSupport` (default `true`) keeps vertical page scrolling alive:
+the component waits for a clearly horizontal gesture before claiming the
+touch, so a vertical drag that starts on the book still scrolls the page. Set
+it to `false` to capture every touch on the book immediately (page scroll
+from the book is then blocked).
+
+`Demo.tsx`:
+
+```tsx
+import { Book } from '@gfazioli/mantine-book';
+import { Face } from './Face';
+
+function Demo() {
+  // Touch-gesture tuning: a quick flick counts as a swipe when it covers at
+  // least swipeDistance within swipeTimeThreshold ms. mobileScrollSupport
+  // waits for a horizontal-biased gesture before claiming the touch, so
+  // vertical page scroll keeps working.
+  return (
+    <Book width={260} height={360}>
+      <Book.Page>
+        <Book.Page.Front>
+          <Face label="Front A" color="#4263eb" />
+        </Book.Page.Front>
+        <Book.Page.Back>
+          <Face label="Back B" color="#e8590c" />
+        </Book.Page.Back>
+      </Book.Page>
+    </Book>
+  );
+}
+```
+
+`Face.tsx`:
+
+```tsx
+export function Face({ label, color }: { label: string; color: string }) {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: 36,
+        fontWeight: 700,
+        color: '#fff',
+        background: color,
+      }}
+    >
+      {label}
+    </div>
+  );
+}
+```
+
+## Keyboard shortcuts
+
+The book is keyboard-operable out of the box: focus it (it is in the tab
+order) and turn the pages from the keyboard — every keyboard turn plays the
+same animated curl as the external controls, and collapses to an instant
+settle under `prefers-reduced-motion: reduce`. Keys are handled only while
+the book itself has focus, so interactive content inside a face keeps its
+own keyboard behavior.
+
+| Key | Action |
+| --- | --- |
+| → | Turn the current page forward |
+| ← | Turn the previous page back |
+| Home | Jump to the front cover (closed book) |
+| End | Jump past the last page (back cover) |
+
+For assistive technology the root exposes `role="group"` with
+`aria-roledescription="book"` (give it your own name with `aria-label`), and
+a polite live region announces the visible pages after every turn — "Page 1
+of 6" when a single page is visible, "Pages 2–3 of 6" on an open spread. Use
+`pageAnnouncement` to localize or customize the message:
+
+```tsx
+<Book pageAnnouncement={({ from, to, total }) => `Pagine ${from}–${to} di ${total}`}>
+  …
+</Book>
+```
+
+## Events
+
+`onFold` fires throughout an interaction with `{ progress, phase }`: `phase`
+is `'grab'` the instant the pointer takes the page (before any movement),
+`'move'` while dragging, and `'settle'` during the release animation.
+`onFlip` fires once when a settle finishes, with the resting `{ flipped }`
+state — both are per page, on `Book.Page`. The Book-level `onPageChange`
+fires when a completed turn changes the page. Drag the page and watch the
+readout:
+
+`Demo.tsx`:
+
+```tsx
+import { useState } from 'react';
+import { Book } from '@gfazioli/mantine-book';
+import { Code, Group, Text } from '@mantine/core';
+import { Face } from './Face';
+
+function Demo() {
+  const [progress, setProgress] = useState(0);
+  const [phase, setPhase] = useState<'grab' | 'move' | 'settle' | '—'>('—');
+  const [flipped, setFlipped] = useState(false);
+
+  return (
+    <>
+      <Book width={260} height={360}>
+        <Book.Page
+          onFold={(info) => {
+            setProgress(info.progress);
+            setPhase(info.phase);
+          }}
+          onFlip={(info) => setFlipped(info.flipped)}
+        >
+          <Book.Page.Front>
+            <Face label="Front A" color="#4263eb" />
+          </Book.Page.Front>
+          <Book.Page.Back>
+            <Face label="Back B" color="#e8590c" />
+          </Book.Page.Back>
+        </Book.Page>
+      </Book>
+
+      <Group gap="lg" justify="center" mt="md">
+        <Text size="sm">
+          onFold: <Code>{`{ progress: ${progress.toFixed(0)}, phase: '${phase}' }`}</Code>
+        </Text>
+        <Text size="sm">
+          onFlip: <Code>{`{ flipped: ${flipped} }`}</Code>
+        </Text>
+      </Group>
+    </>
+  );
+}
+```
+
+`Face.tsx`:
+
+```tsx
+export function Face({ label, color }: { label: string; color: string }) {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: 36,
+        fontWeight: 700,
+        color: '#fff',
+        background: color,
+      }}
+    >
+      {label}
+    </div>
+  );
+}
+```
+
+## Styles API
+
+`Book` supports the full Mantine [Styles API](https://mantine.dev/styles/styles-api/).
+Use `classNames`, `styles`, `vars` and `unstyled` to customize the book
+(`root`, the per-page `page` wrapper) and every layer of a page — the
+resting sheet, the lifting flap, the rigid cover sheet, the shadow and
+reveal layers, the face content wrapper. Use the interactive playground
+below to inspect every selector and CSS variable; the full reference for
+both levels lives in the Styles API tab above.
+
+```tsx
+import { Book } from '@gfazioli/mantine-book';
+
+function Demo() {
+  return (
+    <Book.Page width={240} height={340} revealBackground="gray.2">
+      <Book.Page.Front>Front</Book.Page.Front>
+      <Book.Page.Back>Back</Book.Page.Back>
+    </Book.Page>
+  );
+}
+```
+
+## Props
+
+### Book props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `align` | `CurlFaceAlign` | - | Default content alignment for both faces. |
+| `children` | `React.ReactNode` | - | The pages — `<Book.Page>` children, first page on top. |
+| `curlRadius` | `number` | - | Curl radius in px for the rounded variant. |
+| `defaultPage` | `number` | `0` | Initial face index for the uncontrolled state. |
+| `disabled` | `boolean` | `false` | Disable the drag interaction on every page. |
+| `flippingTime` | `number` | - | Duration in ms of the settle animation after release. |
+| `flipThreshold` | `number` | - | Progress (0–100) at/above which a release completes the turn. |
+| `height` | `number` | `600` | Page height in CSS px. |
+| `mobileScrollSupport` | `boolean` | - | On touch, wait for a horizontal-bias gesture before claiming the drag. |
+| `onPageChange` | `(page: number) => void` | - | Called when a completed turn (forward or backward) changes the page. |
+| `page` | `number` | - | Index of the current face: page `i` has its front at `2i` and its back at `2i + 1`, so `0` shows the closed book and `1` shows the first page turned. Indices on the same spread are equivalent as a setter; `onPageChange` always reports the first visible face in reading order. |
+| `pageAnnouncement` | `(info: { from: number; to: number; total: number; }) => string` | `"Page X of N" / "Pages X–Y of N"` | Builds the screen-reader announcement emitted (politely) after every page change. Receives the 1-based visible page range and the total page count. |
+| `pageBackground` | `string \| (string & {})` | - | Background color applied to each face. |
+| `pages` | `BookPageData[]` | - | Data-driven pages — used when no `<Book.Page>` children are given. |
+| `revealBackground` | `string \| (string & {})` | - | Inside-cover background, painted under the whole page stack: visible where no page rests (the left half before the first turn, the right half after the last) and in the area the first/last page uncovers while it turns. For a layer under a SINGLE page use `revealBackground` on that `Book.Page` instead. |
+| `riffleDuration` | `number` | `1000` | Total time budget in ms for a multi-page riffle (a jump of several pages): each in-between turn gets `riffleDuration / steps` (never less than 80ms, never more than `flippingTime`). Single-step turns always use `flippingTime`. The in-between pages of a riffle always turn with the flat fold — at riffle speed the curl is indistinguishable and the flat path keeps long riffles smooth; the final landing page turns with the book's variant. |
+| `shadowColor` | `string \| (string & {})` | - | Color used for the curl shadows. |
+| `shadowOpacity` | `number` | - | Maximum opacity of the curl shadows. |
+| `swipeDistance` | `number` | - | Distance in px a swipe must cover to trigger a turn. |
+| `swipeTimeThreshold` | `number` | - | Max duration in ms for a fast gesture to still count as a swipe. |
+| `turnOrigin` | `TurnOrigin` | `'bottom'` | Where a programmatic turn (arrows, a `page` change) pretends to grab the free edge: `'bottom'` / `'top'` curl from that corner, `'middle'` folds the page straight over. |
+| `variant` | `"flat" \| "rounded"` | `'flat'` | Curl renderer for every page: `flat` (pure-DOM reflection fold) or `rounded` (true 3D WebGL curl; falls back to `flat` when WebGL is unavailable). Inherited by every page via context; a page can override it. |
+| `width` | `number` | `300` | Page width in CSS px. The book play-zone is twice this. |
+| `withCover` | `boolean` | `false` | Treat the book as a physical bound volume: the FIRST and LAST pages turn RIGID around the spine (hard covers — flat 3D rotation, no curl; a page can override with its own `hard`), and the closed book (either end) is COMPACT — visually centered on the play-zone instead of sitting in one half, sliding into the two-page spread as the cover opens (the slide is a CSS transition, disabled under prefers-reduced-motion). |
+
+### BookPage props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `align` | `CurlFaceAlign` | `center / center` | Default content alignment for both faces. |
+| `children` | `React.ReactNode` | - | Faces — Book.Page.Front and the optional Book.Page.Back. |
+| `curlRadius` | `number` | `~0.32 × width` | Curl radius in px for `variant="rounded"` — smaller wraps tighter and turns the page sooner; larger is a gentler, looser curl. |
+| `disabled` | `boolean` | `false` | Disable the drag interaction entirely (resting only). |
+| `flipped` | `boolean` | - | Controlled resting side: `false` rests in the right half, `true` in the left half (turned). When set, external changes run an animated turn onto the new side; use together with `onFlip` to own the state (the Book does this for each page). |
+| `flippingTime` | `number` | `600` | Duration in ms of the settle animation after release. |
+| `flipThreshold` | `number` | `50` | Progress (0–100) at/above which a release completes the flip to B. |
+| `grabZone` | `"play-zone" \| "sheet"` | `'play-zone'` | Pointer surface used to start a fold. `'play-zone'` (default) grabs from anywhere in the 2×W play-zone; `'sheet'` only from the resting page itself — inside a Book this is what routes the right half to the current page and the left half to the previously turned one. |
+| `hard` | `boolean` | `false` | Turn this page RIGID, like a hard cover: the whole sheet rotates flat around the spine (3D, under the play-zone perspective) instead of curling. Dragging, thresholds, swipes and callbacks behave exactly like a soft page — only the rendering differs (no fold, no WebGL). Inside a Book, `withCover` marks the first and last pages hard. |
+| `height` | `number` | `600` | Page height in CSS px. |
+| `mobileScrollSupport` | `boolean` | `true` | On touch, wait for a horizontal-bias gesture before claiming the drag. |
+| `onFlip` | `(info: { flipped: boolean; }) => void` | - | Called once when a release settle finishes, with the resting state. |
+| `onFold` | `(info: { progress: number; phase: "move" \| "grab" \| "settle"; }) => void` | - | Called as the fold changes (during drag and during the settle animation). |
+| `pageBackground` | `string \| (string & {})` | `'white'` | Background color applied to each face. |
+| `revealBackground` | `string \| (string & {})` | - | Layer painted under this page, shown through the area the curl uncovers. When unset no layer is rendered and the uncovered region shows whatever sits beneath (the next page in a Book, or the Book's inside cover). |
+| `shadowColor` | `string \| (string & {})` | `'dark.9'` | Color used for the curl shadows. |
+| `shadowOpacity` | `number` | `0.5` | Maximum opacity of the curl shadows. |
+| `swipeDistance` | `number` | `30` | Distance in px a swipe must cover to trigger a flip. |
+| `swipeTimeThreshold` | `number` | `250` | Max duration in ms for a fast gesture to still count as a swipe. |
+| `turnOrigin` | `TurnOrigin` | `'bottom'` | Where a programmatic (controlled) turn pretends to grab the free edge: `'bottom'` / `'top'` curl from that corner with a diagonal crease, `'middle'` folds the page straight over. Only affects turns driven by the `flipped` / `page` state — a real drag always follows the pointer. |
+| `variant` | `"flat" \| "rounded"` | - | Curl renderer for this page; overrides the Book's `variant`. |
+| `warmSnapshots` | `boolean` | `true` | `variant="rounded"` only: keep the face snapshots (the WebGL textures) captured eagerly at rest, so a fold starts with its textures ready. The Book sets this on the two top-of-stack pages and clears it on buried ones — a big book pays for one warm spread instead of a snapshot per page. When `false` the capture runs on demand as the fold starts (the flat fold shows until the first WebGL frame lands). |
+| `width` | `number` | `300` | Page width in CSS px. The play-zone is twice this. |
+
+### BookPage.Front props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `align` | `CurlFaceAlign` | - | Content alignment for this face, overriding the `align` set on the parent `<Curl>`. Defaults to center / center. |
+| `children` | `React.ReactNode` | - | Face contents. |
+
+### BookPage.Back props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `align` | `CurlFaceAlign` | - | Content alignment for this face, overriding the `align` set on the parent `<Curl>`. Defaults to center / center. |
+| `children` | `React.ReactNode` | - | Face contents. |
+
+## Styles API reference
+
+### Book Styles API reference
+
+**Book selectors**
+
+| Selector | Static selector | Description |
+| --- | --- | --- |
+| root | `.mantine-Book-root` | Book play-zone (twice the page width); the stacked pages live inside it |
+| page | `.mantine-Book-page` | Positioning wrapper of one page in the stack (z-ordered per page state) |
+
+**Book CSS variables**
+
+| Selector | Variable | Description |
+| --- | --- | --- |
+| root | `--curl-page-width` | Page width in CSS px (play-zone is twice this) |
+| root | `--curl-page-height` | Page height in CSS px |
+| root | `--curl-reveal-background` | Inside-cover background painted under the whole page stack (transparent by default) |
+
+**Book data attributes**
+
+| Selector | Attribute | Condition | Value |
+| --- | --- | --- | --- |
+| root | `data-disabled` | `disabled` prop is set (drag interaction removed on every page) | - |
+
+### BookPage Styles API reference
+
+**BookPage selectors**
+
+| Selector | Static selector | Description |
+| --- | --- | --- |
+| root | `.mantine-Curl-root` | Page play-zone (twice the page width) with 3D perspective; hosts the drag handlers — standalone it is the pointer surface, while inside a Book it is pass-through and the resting sheet receives the pointer |
+| restSheet | `.mantine-Curl-restSheet` | The face lying flat at rest (Front in the right half; Back in the left half once turned) |
+| curlSheet | `.mantine-Curl-curlSheet` | The lifting flap showing the opposite face (clipped + rotated per frame) |
+| hardSheet | `.mantine-Curl-hardSheet` | The rigid page (hard cover) rotating flat around the spine while it turns |
+| shadowLayer | `.mantine-Curl-shadowLayer` | SVG overlay with the curl shading gradient (the cast halo is a filter on curlSheet) |
+| revealLayer | `.mantine-Curl-revealLayer` | Layer under THIS page, shown through the region the curl uncovers (rendered only when revealBackground is set on the page) |
+| face | `.mantine-Curl-face` | Content wrapper inside a face (sizing, alignment, overflow clipping) |
+
+**BookPage CSS variables**
+
+| Selector | Variable | Description |
+| --- | --- | --- |
+| root | `--curl-page-width` | Page width in CSS px (play-zone is twice this) |
+| root | `--curl-page-height` | Page height in CSS px |
+| root | `--curl-page-background` | Background color of each face |
+| root | `--curl-reveal-background` | Background of the area uncovered by the curl |
+| root | `--curl-shadow-color` | Color used for the curl shadows |
+
+**BookPage data attributes**
+
+| Selector | Attribute | Condition | Value |
+| --- | --- | --- | --- |
+| root | `data-folding` | True while the page is being dragged or settling | - |
+| root | `data-flipped` | True once the page has turned over (Back resting in the left half) | - |
+| root | `data-disabled` | Drag interaction removed (the `disabled` prop, or a buried page in the stack) | - |
