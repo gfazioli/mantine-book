@@ -526,6 +526,7 @@ export const Curl = factory<CurlFactory>((_props) => {
             },
           })}
           aria-hidden="true"
+          inert
         >
           {/* frontNode/backNode already carry the 'face' styles — these
               wrappers only add the 3D-face framing (backface-hidden). */}
@@ -542,6 +543,8 @@ export const Curl = factory<CurlFactory>((_props) => {
           DOM flap still stands in until the first WebGL frame is ready. */}
       {flatFoldVisible && (
         <div
+          aria-hidden="true"
+          inert
           {...getStyles('curlSheet', {
             style: curlVisible
               ? {

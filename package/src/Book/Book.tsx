@@ -14,7 +14,7 @@ import {
   useStyles,
   VisuallyHidden,
 } from '@mantine/core';
-import { useUncontrolled } from '@mantine/hooks';
+import { useMergedRef, useUncontrolled } from '@mantine/hooks';
 import React, {
   memo,
   useCallback,
@@ -192,12 +192,22 @@ function useShallowStableStyle(
 /*  Memoized page wrapper                                              */
 /* ------------------------------------------------------------------ */
 
+// Both faces leave the spread on a turn. Move focus before a control is
+// unmounted or reused for the other face. Leave external controls alone.
+function restorePageFocus(root: HTMLDivElement | null) {
+  const active = root?.ownerDocument.activeElement;
+  if (active && active !== root && root?.contains(active)) {
+    root.focus({ preventScroll: true });
+  }
+}
+
 interface BookSheetProps {
   child: React.ReactElement<CurlProps>;
   index: number;
   width: number | undefined;
   height: number | undefined;
   flipped: boolean;
+  visible: boolean;
   disabled: boolean;
   warm: boolean;
   raised: boolean;
@@ -229,6 +239,7 @@ const BookSheet = memo(function BookSheet(props: BookSheetProps) {
     width,
     height,
     flipped,
+    visible,
     disabled,
     warm,
     raised,
@@ -279,7 +290,12 @@ const BookSheet = memo(function BookSheet(props: BookSheetProps) {
   const zIndex = raised ? total + 2 : flipped ? index + 1 : total - index;
 
   return (
-    <div className={className} style={{ ...style, zIndex }}>
+    <div
+      className={className}
+      style={{ ...style, zIndex }}
+      inert={!visible}
+      aria-hidden={!visible || undefined}
+    >
       {React.cloneElement(child, overrides)}
     </div>
   );
@@ -300,6 +316,8 @@ const BookSheet = memo(function BookSheet(props: BookSheetProps) {
  */
 export const Book = factory<BookFactory>((_props) => {
   const { ref, ...restProps } = _props as typeof _props & { ref?: React.Ref<HTMLDivElement> };
+  const rootRef = useRef<HTMLDivElement>(null);
+  const mergedRef = useMergedRef(ref, rootRef);
   const props = useProps('Book', defaultProps, restProps);
   const {
     page,
@@ -480,6 +498,7 @@ export const Book = factory<BookFactory>((_props) => {
         ? Math.max(RIFFLE_MIN_STEP, Math.min(flippingTime ?? 600, (riffleDuration ?? 1000) / steps))
         : undefined
     );
+    restorePageFocus(rootRef.current);
     setQueueStep({ index, forward });
   }, [turned, displayedTurned, foldingIndex, queueStep, total, flippingTime, riffleDuration]);
 
@@ -544,6 +563,8 @@ export const Book = factory<BookFactory>((_props) => {
   // Stable per-page callbacks (read live state through refs) so BookSheet's
   // memo holds: the inline closures the map used to mint on every commit
   // forced all N pages to re-render on each queue transition.
+  const displayedTurnedRef = useRef(displayedTurned);
+  displayedTurnedRef.current = displayedTurned;
   const queueStepRef = useRef(queueStep);
   queueStepRef.current = queueStep;
   const setFaceRef = useRef(setFace);
@@ -556,6 +577,9 @@ export const Book = factory<BookFactory>((_props) => {
   const handleFlipStep = useCallback((index: number, nowFlipped: boolean) => {
     setFoldingIndex(null);
     const newTurned = nowFlipped ? index + 1 : index;
+    if (newTurned !== displayedTurnedRef.current) {
+      restorePageFocus(rootRef.current);
+    }
     if (queueStepRef.current?.index === index) {
       // Queue step settled: record progress and let the advance effect start
       // the next step. The face already points at the target, so no setFace.
@@ -604,7 +628,7 @@ export const Book = factory<BookFactory>((_props) => {
     <BookContext.Provider value={ctxValue}>
       <CurlWebglPoolContext.Provider value={poolHolderRef.current}>
         <Box
-          ref={ref}
+          ref={mergedRef}
           role={role}
           aria-roledescription={ariaRoledescription}
           aria-label={ariaLabelledby ? ariaLabel : (ariaLabel ?? 'Book')}
@@ -653,6 +677,7 @@ export const Book = factory<BookFactory>((_props) => {
                 width={width}
                 height={height}
                 flipped={flipped}
+                visible={index === displayedTurned || index === displayedTurned - 1}
                 disabled={child.props.disabled || !interactive}
                 // Only the two top-of-stack pages keep their WebGL snapshots
                 // warm (a buried page never folds without surfacing first),

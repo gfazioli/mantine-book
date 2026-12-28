@@ -8,6 +8,7 @@ import React, {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import type { ReflectionFold } from '../../flip/geometry';
 import { CurlGlRenderer } from './glRenderer';
@@ -170,10 +171,11 @@ export function CurlWebglLayer(props: CurlWebglLayerProps) {
   const leaseRef = useRef<CurlGlLease | null>(null);
   // CPU-side face snapshots — captured while warm (or on demand when the
   // fold starts), uploaded on acquire.
-  const imagesRef = useRef<{ front: HTMLImageElement | null; back: HTMLImageElement | null }>({
-    front: null,
-    back: null,
-  });
+  const [snapshots, setSnapshots] = useState<{
+    key: string;
+    front: HTMLImageElement;
+    back: HTMLImageElement | null;
+  } | null>(null);
   const uploadedRef = useRef(false);
   const onUnavailableRef = useRef(onUnavailable);
   onUnavailableRef.current = onUnavailable;
@@ -192,29 +194,24 @@ export function CurlWebglLayer(props: CurlWebglLayerProps) {
   shadowColorRgbRef.current = shadowColorRgb;
 
   const hasBack = backContent != null;
-  const hasBackRef = useRef(hasBack);
-  hasBackRef.current = hasBack;
 
   // Snapshot validity: the key encodes everything a capture depends on. The
   // cached images are drawable only while their key matches the CURRENT one —
   // on a mismatch (e.g. `flipped` swapped which face rests) nothing draws and
   // the parent keeps the flat fold visible until the fresh capture lands.
   const captureKey = `${width}x${height}|${hasBack}|${flipped}`;
-  const cachedKeyRef = useRef<string | null>(null);
-  const currentKeyRef = useRef(captureKey);
-  currentKeyRef.current = captureKey;
+  const needsCapture = (warm || active) && snapshots?.key !== captureKey;
 
   // Upload the cached face images to the leased renderer and draw the current
   // fold — shared by the acquire effect (images already cached) and the
   // capture effect (capture finishing while the lease is held).
-  const uploadAndDraw = () => {
+  const uploadAndDraw = (images = snapshots) => {
     const lease = leaseRef.current;
-    const images = imagesRef.current;
-    if (!lease || !images.front || cachedKeyRef.current !== currentKeyRef.current) {
+    if (!lease || images?.key !== captureKey) {
       return;
     }
     lease.renderer.setFront(images.front);
-    lease.renderer.setBack(hasBackRef.current ? images.back : null);
+    lease.renderer.setBack(images.back);
     uploadedRef.current = true;
     const drew = renderFold(
       lease.renderer,
@@ -299,7 +296,7 @@ export function CurlWebglLayer(props: CurlWebglLayerProps) {
   // so a 100-page book pays for one warm spread, not 200 captures. A capture
   // landing while the lease is held uploads and draws immediately.
   useEffect(() => {
-    if ((!warm && !active) || cachedKeyRef.current === captureKey) {
+    if (!needsCapture) {
       return;
     }
     const dpr = typeof window === 'undefined' ? 1 : Math.min(window.devicePixelRatio || 1, 2);
@@ -329,16 +326,16 @@ export function CurlWebglLayer(props: CurlWebglLayerProps) {
           return;
         }
       }
-      imagesRef.current = { front, back };
-      cachedKeyRef.current = captureKey;
-      uploadAndDrawRef.current();
+      const images = { key: captureKey, front, back };
+      setSnapshots(images);
+      uploadAndDrawRef.current(images);
     })();
 
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [captureKey, warm, active]);
+  }, [captureKey, needsCapture, hasBack]);
 
   // Evict the cached snapshots once the page goes COLD (not warm, not
   // folding): without this, paging through a big book would accumulate two
@@ -347,8 +344,7 @@ export function CurlWebglLayer(props: CurlWebglLayerProps) {
   // recaptures eagerly (warm) or on demand as its fold starts.
   useEffect(() => {
     if (!warm && !active) {
-      imagesRef.current = { front: null, back: null };
-      cachedKeyRef.current = null;
+      setSnapshots(null);
     }
   }, [warm, active]);
 
@@ -387,16 +383,15 @@ export function CurlWebglLayer(props: CurlWebglLayerProps) {
 
   return (
     <>
-      {/* Off-screen snapshot sources (live React content, never on the GPU).
-          Mounted only while the page is warm or folding — a buried page in a
-          big book doesn't duplicate its faces into the DOM. */}
-      {(warm || active) && (
+      {/* Once both snapshots are cached, a turn needs only the images.
+          The temporary React copies must never participate in keyboard navigation. */}
+      {needsCapture && (
         <>
-          <div ref={frontRef} style={captureStyle} aria-hidden="true">
+          <div ref={frontRef} style={captureStyle} aria-hidden="true" inert>
             {frontContent}
           </div>
           {hasBack && (
-            <div ref={backRef} style={captureStyle} aria-hidden="true">
+            <div ref={backRef} style={captureStyle} aria-hidden="true" inert>
               {backContent}
             </div>
           )}
