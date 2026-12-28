@@ -109,6 +109,12 @@ page to compare them:
 
 <Demo data={demos.variant} />
 
+To prepare a `rounded` turn, the book temporarily renders extra copies of the
+two faces off screen. They cannot receive focus and are removed once the
+snapshots are ready. Effects inside a face may run more than once, so clean
+them up on unmount. Use React's `useId` for labels and other ID references
+to keep each copy's IDs unique.
+
 ### Curl radius
 
 `curlRadius` (rounded only, in px, default ~0.32 × width) sets how tightly the
@@ -278,6 +284,10 @@ same animated curl as the external controls, and collapses to an instant
 settle under `prefers-reduced-motion: reduce`. Keys are handled only while
 the book itself has focus, so interactive content inside a face keeps its
 own keyboard behavior.
+
+Tab reaches links and controls on the visible pages only. If a turn hides
+the focused control, focus returns to the book. A control outside the book
+that starts a turn keeps focus.
 
 <Table withTableBorder withColumnBorders my="md">
   <Table.Thead>

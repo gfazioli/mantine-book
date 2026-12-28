@@ -1,6 +1,8 @@
 import { render } from '@mantine-tests/core';
+import { MantineProvider } from '@mantine/core';
 import { act, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server.node';
 import { Book } from './Book';
 import { type BookContextValue, INHERITABLE_PROPS } from './Book.context';
 import { BookPage } from './BookPage';
@@ -217,6 +219,67 @@ describe('Book', () => {
       </BookPage>
     );
     expect(container.querySelector('[class*="revealLayer"]')).toBeTruthy();
+  });
+
+  it.each(['flat', 'rounded'] as const)('exposes only the visible %s spread', (variant) => {
+    const pages = [0, 1, 2].map((i) => ({
+      front: <a href={`#${i}`}>Front {i}</a>,
+      back: <button type="button">Back {i}</button>,
+    }));
+    const visible = (page: number) => {
+      const html = renderToStaticMarkup(
+        <MantineProvider>
+          <Book pages={pages} page={page} variant={variant} />
+        </MantineProvider>
+      );
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      return Array.from(doc.querySelectorAll('a, button'))
+        .filter((control) => !control.closest('[inert]'))
+        .map((control) => control.textContent);
+    };
+
+    expect(visible(0)).toEqual(['Front 0']);
+    expect(visible(1)).toEqual(['Back 0', 'Front 1']);
+    expect(visible(5)).toEqual(['Back 2']);
+  });
+
+  it('returns focus to the book when a turn replaces the focused face', async () => {
+    function ControlledBook() {
+      const [page, setPage] = React.useState(0);
+      return (
+        <>
+          <button type="button" onClick={() => setPage(0)}>
+            Reset
+          </button>
+          <Book
+            page={page}
+            flippingTime={0}
+            pages={[
+              {
+                front: (
+                  <button type="button" onClick={() => setPage(1)}>
+                    Next
+                  </button>
+                ),
+                back: <button type="button">Back</button>,
+              },
+            ]}
+          />
+        </>
+      );
+    }
+    const { getByRole } = render(<ControlledBook />);
+    const next = getByRole('button', { name: 'Next' });
+    next.focus();
+    fireEvent.click(next);
+    await waitFor(() => expect(getByRole('button', { name: 'Back' })).toBeTruthy());
+    expect(document.activeElement).toBe(getByRole('group'));
+
+    const reset = getByRole('button', { name: 'Reset' });
+    reset.focus();
+    fireEvent.click(reset);
+    await waitFor(() => expect(getByRole('button', { name: 'Next' })).toBeTruthy());
+    expect(document.activeElement).toBe(reset);
   });
 
   it('exposes book semantics and is keyboard focusable', () => {
