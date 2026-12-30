@@ -49,6 +49,16 @@
   touch-action: pan-y;
 }
 
+/* The flap is a whole page folded over and cut to the part in view. The part cut
+   away can lie a page beyond the play-zone, where it would make a narrow
+   document scroll sideways while the page turns; the part in view never does. */
+.flapBounds {
+  position: absolute;
+  inset: 0;
+  overflow-x: clip;
+  pointer-events: none;
+}
+
 .curlSheet {
   position: absolute;
   top: 0;

@@ -544,27 +544,27 @@ export const Curl = factory<CurlFactory>((_props) => {
           rounded mode the WebGL curl draws the lifting page instead — but the
           DOM flap still stands in until the first WebGL frame is ready. */}
       {flatFoldVisible && (
-        <div
-          aria-hidden="true"
-          inert
-          {...getStyles('curlSheet', {
-            style: curlVisible
-              ? {
-                  left: restLeft,
-                  transformOrigin: '0 0',
-                  transform: flapMatrix,
-                  clipPath: flapClip!,
-                  WebkitClipPath: flapClip!,
-                  filter: castShadow,
-                }
-              : { display: 'none' },
-          })}
-        >
-          {/* Pre-mirror the flap content so the det−1 reflection matrix composes
+        <div className={classes.flapBounds} aria-hidden="true" inert>
+          <div
+            {...getStyles('curlSheet', {
+              style: curlVisible
+                ? {
+                    left: restLeft,
+                    transformOrigin: '0 0',
+                    transform: flapMatrix,
+                    clipPath: flapClip!,
+                    WebkitClipPath: flapClip!,
+                    filter: castShadow,
+                  }
+                : { display: 'none' },
+            })}
+          >
+            {/* Pre-mirror the flap content so the det−1 reflection matrix composes
               to a PROPER rotation: the back face reads correctly (just rotated
               with the flap) instead of appearing mirror-reversed. */}
-          <div style={{ width: '100%', height: '100%', transform: 'scaleX(-1)' }}>
-            {liftFaceNode}
+            <div style={{ width: '100%', height: '100%', transform: 'scaleX(-1)' }}>
+              {liftFaceNode}
+            </div>
           </div>
         </div>
       )}

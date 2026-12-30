@@ -647,6 +647,12 @@ describe('Book withCover', () => {
       </Book.Page>
     ));
 
+  const layers = (container: HTMLElement) => {
+    const stage = container.querySelector<HTMLElement>('[class*="page"]')!.parentElement!;
+    const frame = container.querySelector<HTMLElement>('[class*="frame"]')!;
+    return { stage, viewport: stage.parentElement!, frame };
+  };
+
   const hardStates = (container: HTMLElement) =>
     Array.from(container.querySelectorAll<HTMLElement>('[class*="page"]')).map(
       (wrap) => (wrap.firstElementChild as HTMLElement).getAttribute('data-hard') !== null
@@ -686,14 +692,62 @@ describe('Book withCover', () => {
       </Book>
     );
     const root = container.querySelector<HTMLElement>('[class*="root"]')!;
-    // Closed at the front: shifted half a page left (cover centered).
-    expect(root.style.transform).toBe('translateX(-150px)');
-    // Open spread: no shift.
+    const { stage, viewport, frame } = layers(container);
+    // Closed at the front: shifted half a page left (cover centered), its empty
+    // half cut, the frame around the page in view.
+    expect(stage.style.transform).toBe('translateX(-150px)');
+    expect(viewport.style.overflowX).toBe('clip');
+    expect(frame.style.insetInline).toBe('150px');
+    // Open spread: no shift, nothing cut.
     fireEvent.keyDown(root, { key: 'ArrowRight' });
-    await waitFor(() => expect(root.style.transform).toBe('translateX(0px)'));
+    await waitFor(() => expect(stage.style.transform).toBe('translateX(0px)'));
+    expect(viewport.style.overflowX).toBe('visible');
+    expect(frame.style.insetInline).toBe('0px');
     // Closed at the back: shifted half a page right.
     fireEvent.keyDown(root, { key: 'End' });
-    await waitFor(() => expect(root.style.transform).toBe('translateX(150px)'));
+    await waitFor(() => expect(stage.style.transform).toBe('translateX(150px)'));
+    expect(viewport.style.overflowX).toBe('clip');
+    expect(frame.style.insetInline).toBe('150px');
+    // The box of the book itself never moves.
+    expect(root.style.transform).toBe('');
+  });
+
+  it('slides with the hand that turns the cover, and back when it lets go', async () => {
+    const onPageChange = jest.fn();
+    const { container } = render(
+      <Book withCover width={300} height={400} onPageChange={onPageChange}>
+        {fastPages(2)}
+      </Book>
+    );
+    const { stage } = layers(container);
+    const shift = () => Number.parseFloat(stage.style.transform.slice('translateX('.length));
+    const cover = container.querySelector<HTMLElement>('[class*="restSheet"]')!;
+    const fire = (target: EventTarget, type: string, clientX: number) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(event, {
+        pointerId: 1,
+        pointerType: 'mouse',
+        button: 0,
+        clientX,
+        clientY: 200,
+      });
+      act(() => {
+        target.dispatchEvent(event);
+      });
+    };
+    const now = jest.spyOn(performance, 'now');
+    now.mockReturnValue(1000);
+    fire(cover, 'pointerdown', 600);
+    fire(window, 'pointermove', 450);
+    expect(shift()).toBeCloseTo(-150 * 0.75, 0); // a quarter of the turn
+    fire(window, 'pointermove', 310);
+    expect(shift()).toBeCloseTo(-150 * 0.516, 0);
+    now.mockReturnValue(2000);
+    fire(window, 'pointermove', 311);
+    fire(window, 'pointerup', 311); // before the middle, not a swipe
+    now.mockRestore();
+    await waitFor(() => expect(shift()).toBe(-150));
+    expect(onPageChange).not.toHaveBeenCalledWith(1);
   });
 
   it('applies no shift without withCover', () => {
