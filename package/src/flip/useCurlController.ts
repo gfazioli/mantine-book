@@ -54,6 +54,8 @@ export interface CurlControllerOptions {
   turnOrigin?: TurnOrigin;
   /** The play-zone root element — used to map pointer → page-local coords. */
   rootRef: RefObject<HTMLDivElement | null>;
+  /** How far the book around the sheet has slid, when it does. */
+  slideRef?: RefObject<number> | null;
   onFold?: (info: { progress: number; phase: 'grab' | 'move' | 'settle' }) => void;
   onFlip?: (info: { flipped: boolean }) => void;
 }
@@ -99,6 +101,7 @@ export function useCurlController(options: CurlControllerOptions): CurlControlle
     flipped: flippedProp,
     turnOrigin = 'bottom',
     rootRef,
+    slideRef,
     onFold,
     onFlip,
   } = options;
@@ -116,8 +119,8 @@ export function useCurlController(options: CurlControllerOptions): CurlControlle
   const anchorRef = useRef<Point>({ x: W, y: 0 });
   // Where the pointer took the page: the edge starts from its rest, not from here.
   const grabXRef = useRef(W);
-  // Where the play-zone was at the press: a book with a cover slides while it turns.
-  const grabLeftRef = useRef(0);
+  // How far the book had slid at the press: one with a cover slides while it turns.
+  const grabSlideRef = useRef(0);
   const lastTargetRef = useRef<Point | null>(null);
   const animator = useFlipAnimator();
 
@@ -200,7 +203,7 @@ export function useCurlController(options: CurlControllerOptions): CurlControlle
       // then rests in the left half). ANY point along that edge is valid.
       anchorRef.current = { x: flippedRef.current ? -W : W, y: Math.max(0, Math.min(H, local.y)) };
       grabXRef.current = local.x;
-      grabLeftRef.current = rootRef.current?.getBoundingClientRect().left ?? 0;
+      grabSlideRef.current = slideRef?.current ?? 0;
       lastTargetRef.current = null;
       // Start flat; the first move creates the fold (no pop on grab).
       setBoth(null, flippedRef.current);
@@ -210,14 +213,13 @@ export function useCurlController(options: CurlControllerOptions): CurlControlle
       // this drag's release and deadlock the queue.
       onFoldRef.current?.({ progress: 0, phase: 'grab' });
     },
-    [W, H, rootRef, animator, setBoth]
+    [W, H, slideRef, animator, setBoth]
   );
 
   const handleMove = useCallback(
     (local: Point) => {
       const anchor = anchorRef.current;
-      const getSlide = () =>
-        (rootRef.current?.getBoundingClientRect().left ?? 0) - grabLeftRef.current;
+      const getSlide = () => (slideRef?.current ?? 0) - grabSlideRef.current;
       // The hand, from where the book was at the press. The edge catches up with it and
       // not with the slide its own turn causes, which would come back multiplied.
       const x = local.x + getSlide();
@@ -237,7 +239,7 @@ export function useCurlController(options: CurlControllerOptions): CurlControlle
         }
       }
     },
-    [W, H, rootRef, setBoth, signedCurl]
+    [W, H, slideRef, setBoth, signedCurl]
   );
 
   const handleRelease = useCallback(

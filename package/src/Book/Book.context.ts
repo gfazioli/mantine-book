@@ -1,7 +1,7 @@
 'use client';
 
 import type { MantineColor } from '@mantine/core';
-import { createContext, useContext } from 'react';
+import { createContext, type RefObject, useContext } from 'react';
 import type { CurlFaceAlign } from '../CurlFace/CurlFace';
 import type { TurnOrigin } from '../flip/geometry';
 
@@ -67,6 +67,12 @@ export const INHERITABLE_PROPS = [
 
 /** Optional context: `null` outside a `<Book>` (a standalone page works fine). */
 export const BookContext = createContext<BookContextValue | null>(null);
+
+/**
+ * How far (px) a `withCover` book has slid, at any moment: what a page needs to tell
+ * the hand that turns it from the slide its own turn causes.
+ */
+export const BookSlideContext = createContext<RefObject<number> | null>(null);
 
 export function useBookContext(): BookContextValue | null {
   return useContext(BookContext);

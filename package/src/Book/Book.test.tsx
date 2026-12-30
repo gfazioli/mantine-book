@@ -719,7 +719,7 @@ describe('Book withCover', () => {
         {fastPages(2)}
       </Book>
     );
-    const { stage } = layers(container);
+    const { stage, viewport } = layers(container);
     const shift = () => Number.parseFloat(stage.style.transform.slice('translateX('.length));
     const cover = container.querySelector<HTMLElement>('[class*="restSheet"]')!;
     const rects = jest
@@ -742,6 +742,7 @@ describe('Book withCover', () => {
     };
     return {
       shift,
+      cut: () => viewport.style.overflowX === 'clip',
       press: (x: number) => fire(cover, 'pointerdown', x),
       move: (x: number) => fire(window, 'pointermove', x),
       // Too late for a swipe
@@ -782,6 +783,16 @@ describe('Book withCover', () => {
       move(200);
     }
     expect(shift()).toBeCloseTo(-150, 0);
+  });
+
+  it('cuts nothing of a cover about to land, which looks wider than its page', () => {
+    const { shift, cut, press, move } = takeCover();
+    press(450);
+    move(150);
+    expect(cut()).toBe(true);
+    move(25);
+    expect(shift()).toBeLessThan(0);
+    expect(cut()).toBe(false);
   });
 
   it('goes back to its place with a cover pulled back while still in the hand', () => {

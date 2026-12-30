@@ -25,7 +25,7 @@
 This component is created on top of the [Mantine](https://mantine.dev/) library.
 It requires **Mantine 9.x** and **React 19**.
 
-[Mantine Book](https://gfazioli.github.io/mantine-book/) renders a realistic iBooks-style book. `Book` stacks two-sided pages — each a `<Book.Page>` with `<Book.Page.Front>` and `<Book.Page.Back>` — that you turn by dragging any point of the free edge in any direction, or programmatically through the controlled `page` state. It offers two rendering paths: a pure-DOM **flat** reflection fold (the default, interactive at rest and SSR-safe) and a true 3D **rounded** WebGL curl with a lit specular ridge. Any JSX goes inside a face — text, images, MDX, even a canvas.
+[Mantine Book](https://gfazioli.github.io/mantine-book/) renders a realistic iBooks-style book. `Book` stacks two-sided pages — each a `<Book.Page>` with `<Book.Page.Front>` and `<Book.Page.Back>` — that you turn by dragging them from anywhere, in any direction, or programmatically through the controlled `page` state. It offers two rendering paths: a pure-DOM **flat** reflection fold (the default, interactive at rest and SSR-safe) and a true 3D **rounded** WebGL curl with a lit specular ridge. Any JSX goes inside a face — text, images, MDX, even a canvas.
 
 ## Video tutorial
 
@@ -39,7 +39,7 @@ It requires **Mantine 9.x** and **React 19**.
 - 🎯 **Compound API**: `<Book><Book.Page><Book.Page.Front>…</Book.Page.Front><Book.Page.Back>…</Book.Page.Back></Book.Page></Book>` — or the data-driven `pages={[{ front, back }]}` form
 - 🧭 **Controlled navigation**: `page` / `defaultPage` / `onPageChange` with face-based indices — drive the book from arrows, pagination or keyboard; programmatic turns animate like a drag
 - 🧬 **Inherited props**: visual and gesture props set on the Book cascade to every page via optional context, and any page can override them locally
-- 📄 **Physical page curl**: grab any point of the free edge and drag in any direction — a perpendicular-bisector reflection fold, the generalization of a corner page-turn
+- 📄 **Physical page curl**: take the page anywhere and drag in any direction — a perpendicular-bisector reflection fold, the generalization of a corner page-turn
 - 🧊 **Two variants**: `flat` (pure DOM + CSS, the universal fallback) and `rounded` (a true 3D curl on a WebGL canvas, with a soft specular ridge and a `curlRadius` control)
 - 🖱️ **Drag, swipe, release**: PointerEvents unify mouse and touch; a release settles open or back to rest past `flipThreshold`; `mobileScrollSupport` keeps page scroll working
 - ⚡ **Quiescent at rest**: no perpetual `requestAnimationFrame` — rAF runs only during a drag or the release settle
