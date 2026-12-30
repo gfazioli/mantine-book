@@ -188,6 +188,9 @@ export function classifyGesture(input: ClassifyInput): GestureKind {
   return 'drag';
 }
 
+/** What the rest of a gesture is made of, wherever the pointer goes. */
+const WINDOW_EVENTS = ['pointermove', 'pointerup', 'pointercancel'] as const;
+
 /** Internal mutable state held across renders by `useDragController`. */
 interface DragState {
   pointerId: number;
@@ -246,17 +249,17 @@ export function useDragController(options: DragControllerOptions = {}): DragCont
   // Move / release are handled on `window` (not the element) for the whole
   // drag, so the gesture keeps tracking — and the release is never missed —
   // no matter how far the pointer roams across the page or outside the window.
-  // Handlers are stored in refs and attached/detached imperatively so the
-  // add/remove calls always reference the exact same function objects.
-  const moveHandlerRef = useRef<(e: PointerEvent) => void>(() => {});
-  const upHandlerRef = useRef<(e: PointerEvent) => void>(() => {});
-  const cancelHandlerRef = useRef<(e: PointerEvent) => void>(() => {});
+  // The listener never changes identity and reads the latest handler from a
+  // ref: every render of a drag makes a new handler, and a listener replaced
+  // meanwhile could not be removed any more.
+  const windowHandlerRef = useRef<(event: PointerEvent) => void>(() => {});
+  const onWindowPointer = useCallback((event: PointerEvent) => windowHandlerRef.current(event), []);
 
   const detachWindow = useCallback(() => {
-    window.removeEventListener('pointermove', moveHandlerRef.current);
-    window.removeEventListener('pointerup', upHandlerRef.current);
-    window.removeEventListener('pointercancel', cancelHandlerRef.current);
-  }, []);
+    for (const type of WINDOW_EVENTS) {
+      window.removeEventListener(type, onWindowPointer);
+    }
+  }, [onWindowPointer]);
 
   const handleMove = useCallback(
     (clientX: number, clientY: number, pointerId: number) => {
@@ -332,10 +335,13 @@ export function useDragController(options: DragControllerOptions = {}): DragCont
     [swipeDistance, swipeTimeThreshold, detachWindow]
   );
 
-  // Keep the window handler refs current.
-  moveHandlerRef.current = (e: PointerEvent) => handleMove(e.clientX, e.clientY, e.pointerId);
-  upHandlerRef.current = (e: PointerEvent) => finishDrag(e.pointerId, false);
-  cancelHandlerRef.current = (e: PointerEvent) => finishDrag(e.pointerId, true);
+  windowHandlerRef.current = (event) => {
+    if (event.type === 'pointermove') {
+      handleMove(event.clientX, event.clientY, event.pointerId);
+    } else {
+      finishDrag(event.pointerId, event.type === 'pointercancel');
+    }
+  };
 
   const onPointerDown = useCallback(
     (event: React.PointerEvent<HTMLElement>) => {
@@ -355,16 +361,14 @@ export function useDragController(options: DragControllerOptions = {}): DragCont
         awaitingScrollDecision: mobileScrollSupport && event.pointerType !== 'mouse',
       };
 
-      // Listen on window for the rest of the gesture (move + up + cancel),
-      // re-attaching fresh in case a previous drag left handlers behind.
-      detachWindow();
-      window.addEventListener('pointermove', moveHandlerRef.current);
-      window.addEventListener('pointerup', upHandlerRef.current);
-      window.addEventListener('pointercancel', cancelHandlerRef.current);
+      // Listen on window for the rest of the gesture (move + up + cancel).
+      for (const type of WINDOW_EVENTS) {
+        window.addEventListener(type, onWindowPointer);
+      }
 
       optionsRef.current.onStart?.(local);
     },
-    [mobileScrollSupport, toLocal, detachWindow]
+    [mobileScrollSupport, toLocal, onWindowPointer]
   );
 
   // Always detach on unmount.

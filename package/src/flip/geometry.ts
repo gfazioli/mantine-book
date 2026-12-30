@@ -102,6 +102,21 @@ export function clampReflectionTarget(
   return t;
 }
 
+/**
+ * Where the free edge goes for a pointer at `x`, when the page was taken at
+ * `grabX` (page coords: the spine is 0, the free edge `edgeX`).
+ *
+ * The edge starts from where it rests and catches up with the pointer little by
+ * little: they meet at the spine, so a release past the middle means the same
+ * wherever the page was taken. Past the spine, or for a press outside the page,
+ * the edge is under the pointer.
+ */
+export function edgeUnderPointer(x: number, grabX: number, edgeX: number): number {
+  const onPage = grabX * edgeX > 0;
+  const beforeSpine = x * edgeX > 0;
+  return onPage && beforeSpine ? (x * edgeX) / grabX : x;
+}
+
 /** px of drag below which there is no meaningful fold (rest). */
 const REFLECTION_REST_EPSILON = 2;
 

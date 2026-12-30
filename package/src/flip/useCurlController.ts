@@ -13,6 +13,7 @@ import { type DragSummary, useDragController } from './drag';
 import {
   clampReflectionTarget,
   computeReflectionFold,
+  edgeUnderPointer,
   type Point,
   type ReflectionFold,
   shouldCompleteFold,
@@ -110,6 +111,8 @@ export function useCurlController(options: CurlControllerOptions): CurlControlle
   // The grabbed point on the free edge (fold anchor) and the last clamped
   // target — the release settle animates the target from here.
   const anchorRef = useRef<Point>({ x: W, y: 0 });
+  // Where the pointer took the page: the edge starts from its rest, not from here.
+  const grabXRef = useRef(W);
   const lastTargetRef = useRef<Point | null>(null);
   const animator = useFlipAnimator();
 
@@ -191,6 +194,7 @@ export function useCurlController(options: CurlControllerOptions): CurlControlle
       // edge (x = +W) at rest, or the left edge (x = −W) once flipped (the sheet
       // then rests in the left half). ANY point along that edge is valid.
       anchorRef.current = { x: flippedRef.current ? -W : W, y: Math.max(0, Math.min(H, local.y)) };
+      grabXRef.current = local.x;
       lastTargetRef.current = null;
       // Start flat; the first move creates the fold (no pop on grab).
       setBoth(null, flippedRef.current);
@@ -206,7 +210,8 @@ export function useCurlController(options: CurlControllerOptions): CurlControlle
   const handleMove = useCallback(
     (local: Point) => {
       const anchor = anchorRef.current;
-      const target = clampReflectionTarget(anchor, local, W, H);
+      const edge = { x: edgeUnderPointer(local.x, grabXRef.current, anchor.x), y: local.y };
+      const target = clampReflectionTarget(anchor, edge, W, H);
       lastTargetRef.current = target;
       const f = computeReflectionFold(anchor, target, W, H);
       setBoth(f, flippedRef.current, signedCurl(anchor, target));

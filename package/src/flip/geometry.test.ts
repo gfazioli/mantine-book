@@ -1,4 +1,5 @@
 import {
+  edgeUnderPointer,
   clampReflectionTarget,
   computeFoldShadow,
   computeReflectionFold,
@@ -250,5 +251,28 @@ describe('turnOrigin math (programmatic turns)', () => {
     expect(turnTargetY('bottom', -0.5, H)).toBe(H); // sin(0) is exact
     expect(turnTargetY('bottom', 1.5, H)).toBeCloseTo(H, 10); // sin(π) ~ 1e-16
     expect(turnTargetY('top', 2, H)).toBeCloseTo(0, 10);
+  });
+});
+
+describe('edgeUnderPointer', () => {
+  const W = 260;
+
+  it('leaves the edge where it rests when the page is taken', () => {
+    for (const grab of [260, 200, 130, 20]) {
+      expect(edgeUnderPointer(grab, grab, W)).toBe(W);
+      expect(edgeUnderPointer(-grab, -grab, -W)).toBe(-W);
+    }
+  });
+
+  it('brings the edge to the pointer little by little, by the spine', () => {
+    const lag = [130, 100, 60, 20, 0].map((x) => edgeUnderPointer(x, 130, W) - x);
+    expect(lag).toEqual([130, 100, 60, 20, 0]);
+    expect(edgeUnderPointer(-40, 130, W)).toBe(-40);
+  });
+
+  it('keeps the edge under the pointer for a page taken by its edge, or beside it', () => {
+    expect(edgeUnderPointer(100, W, W)).toBe(100);
+    expect(edgeUnderPointer(100, -50, W)).toBe(100);
+    expect(edgeUnderPointer(100, 0, W)).toBe(100);
   });
 });
