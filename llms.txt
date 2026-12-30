@@ -2,7 +2,7 @@
 
 > A realistic iBooks-style book component for React, built on Mantine. Stack two-sided pages and turn them by dragging any point of the free edge in any direction — a pure-DOM reflection fold (flat) or a true 3D WebGL curl (rounded), with controlled page navigation.
 
-- Version: 1.0.20
+- Version: 1.0.21
 - Install: `npm install @gfazioli/mantine-book`
 - Import: `import { Book } from '@gfazioli/mantine-book';`
 - Styles, required once at the root of the application, after `@mantine/core/styles.css`: `import '@gfazioli/mantine-book/styles.css';`
@@ -32,9 +32,9 @@ import '@gfazioli/mantine-book/styles.layer.css';
 
 `Book` renders pages you can turn with a realistic iBooks-style page curl.
 Each `Book.Page` is the physical entity that turns: it always has two sides,
-declared as `Book.Page.Front` and `Book.Page.Back`. Grab any point of the
-page's free edge and drag in any direction to fold it. The play-zone is twice
-the page width: the page rests in the right half and sweeps toward the spine
+declared as `Book.Page.Front` and `Book.Page.Back`. Take the page
+anywhere and drag in any direction to fold it. The play-zone is twice the page
+width: the page rests in the right half and sweeps toward the spine
 (the centre) as it curls; once turned, it rests in the left half and folds
 back the other way. The simplest book is a single page:
 
@@ -288,11 +288,24 @@ export function Face({ label, color }: { label: string; color: string }) {
 }
 ```
 
+To have a `rounded` turn ready, the pages in view keep their opposite side
+mounted off screen. Nothing in it can take the focus, but its effects run there
+too, and while a page folds a side can be mounted twice: clean the effects up on
+unmount, and use React's `useId` for labels and other ID references.
+
+The turn shows the page as it is, with its state and its fields: a snapshot is
+taken again whenever a side shows something else, never for a render that changes
+nothing. A `canvas` or a `video` that changes on its own goes unnoticed: the turn
+shows it as it was at the last change.
+
 ### Curl radius
 
 `curlRadius` (rounded only, in px, default ~0.32 × width) sets how tightly the
 page wraps: a smaller radius makes a tight roll that turns the page sooner, a
-larger one a gentle, loose curl. Drag the slider, then drag the page:
+larger one a gentle, loose curl. The paper goes around that radius, so a larger
+one also keeps the edge further behind the pointer: on a page of 260px up to
+145px with the default, 60px with `curlRadius={25}`. Drag the slider, then drag
+the page:
 
 `Demo.tsx`:
 
@@ -358,6 +371,66 @@ function Demo() {
   // curl sweeps left toward the spine (the centre).
   return (
     <Book width={240} height={340}>
+      <Book.Page>
+        <Book.Page.Front>
+          <Face label="Front A" color="#4263eb" />
+        </Book.Page.Front>
+        <Book.Page.Back>
+          <Face label="Back B" color="#e8590c" />
+        </Book.Page.Back>
+      </Book.Page>
+    </Book>
+  );
+}
+```
+
+`Face.tsx`:
+
+```tsx
+export function Face({ label, color }: { label: string; color: string }) {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: 36,
+        fontWeight: 700,
+        color: '#fff',
+        background: color,
+      }}
+    >
+      {label}
+    </div>
+  );
+}
+```
+
+### Responsive size
+
+`width` and `height` are numbers of pixels: the curl is computed from them. For a
+book that fits every screen, pick the numbers with `useMatches` (or
+`useElementSize`, to follow a container), and remember that an open book is two
+pages wide:
+
+`Demo.tsx`:
+
+```tsx
+import { Book } from '@gfazioli/mantine-book';
+import { useMatches } from '@mantine/core';
+import { Face } from './Face';
+
+function Demo() {
+  // Two pages of 150px fit a phone, from `sm` up there is room for more.
+  const size = useMatches({
+    base: { width: 150, height: 208 },
+    sm: { width: 260, height: 360 },
+  });
+
+  return (
+    <Book {...size}>
       <Book.Page>
         <Book.Page.Front>
           <Face label="Front A" color="#4263eb" />
@@ -610,6 +683,10 @@ curl is indistinguishable, and the flat path keeps long runs smooth — while
 the final landing page turns with the book's variant. Try hammering the
 next arrow.
 
+The book never turns past its covers, but the `page` you hold is yours: a button
+that adds 2 must stop at `pageCount * 2 - 1`, as the `Pager` below does, or the
+state goes on past the end and the way back takes as many clicks.
+
 `Demo.tsx`:
 
 ```tsx
@@ -754,8 +831,9 @@ keep their soft curl (a page can opt in or out with its own `hard` prop).
 Rigid pages are pure DOM — no WebGL even in a `rounded` book, so covers are
 always crisp and cost nothing on the GPU. And the **closed book is
 compact**: at either end the single visible page is centered on the
-play-zone, sliding into the two-page spread as the cover opens — the slide
-is a CSS transition, disabled under `prefers-reduced-motion`. Drag the cover
+play-zone, sliding into the two-page spread as the cover opens. The slide goes
+with the turn, whether the cover is moved by hand, by key or through `page`, and
+the focus ring goes around what is in view: one page, then two. Drag the cover
 slowly to feel the difference: it stays flat all the way over.
 
 `Demo.tsx`:
@@ -992,6 +1070,7 @@ export function Pager({
 
       <Slider
         w={sliderWidth}
+        maw="100%"
         min={0}
         max={pageCount}
         value={draggedSpread ?? activeSpread}
@@ -1104,8 +1183,9 @@ content, so transparent content sits on a solid page.
 inside cover: a base under the whole stack, visible where no page rests (the
 left half before the first turn, the right half past the last) and through
 the curl of the first and last page — between two inner pages the natural
-reveal is the next page itself. On a single `Book.Page` it paints a layer
-under that page only, for standalone peel effects.
+reveal is the next page itself. A closed `withCover` book shows its cover only,
+and the inside cover comes into view as it opens. On a single `Book.Page` it
+paints a layer under that page only, for standalone peel effects.
 
 ```tsx
 import { Book } from '@gfazioli/mantine-book';
@@ -1134,6 +1214,10 @@ function Demo() {
 ```
 
 ## Interaction and release
+
+A page can be taken anywhere. Away from its free edge it starts to turn from
+where it rests, and the edge catches up with the pointer little by little: the
+two meet at the spine.
 
 When you release a drag the page settles with an animation over `flippingTime`
 ms. `flipThreshold` (0–100, percent of a full turn) is the cutoff: drag past it
@@ -1261,6 +1345,10 @@ same animated curl as the external controls, and collapses to an instant
 settle under `prefers-reduced-motion: reduce`. Keys are handled only while
 the book itself has focus, so interactive content inside a face keeps its
 own keyboard behavior.
+
+Tab reaches links and controls on the visible pages only. If a turn hides
+the focused control, focus returns to the book. A control outside the book
+that starts a turn keeps focus.
 
 | Key | Action |
 | --- | --- |
@@ -1412,7 +1500,7 @@ function Demo() {
 | `turnOrigin` | `TurnOrigin` | `'bottom'` | Where a programmatic turn (arrows, a `page` change) pretends to grab the free edge: `'bottom'` / `'top'` curl from that corner, `'middle'` folds the page straight over. |
 | `variant` | `"flat" \| "rounded"` | `'flat'` | Curl renderer for every page: `flat` (pure-DOM reflection fold) or `rounded` (true 3D WebGL curl; falls back to `flat` when WebGL is unavailable). Inherited by every page via context; a page can override it. |
 | `width` | `number` | `300` | Page width in CSS px. The book play-zone is twice this. |
-| `withCover` | `boolean` | `false` | Treat the book as a physical bound volume: the FIRST and LAST pages turn RIGID around the spine (hard covers — flat 3D rotation, no curl; a page can override with its own `hard`), and the closed book (either end) is COMPACT — visually centered on the play-zone instead of sitting in one half, sliding into the two-page spread as the cover opens (the slide is a CSS transition, disabled under prefers-reduced-motion). |
+| `withCover` | `boolean` | `false` | Treat the book as a physical bound volume: the FIRST and LAST pages turn RIGID around the spine (hard covers — flat 3D rotation, no curl; a page can override with its own `hard`), and the closed book (either end) is COMPACT — visually centered on the play-zone instead of sitting in one half, sliding into the two-page spread as the cover opens (the slide goes with the turn of the cover, by hand too). |
 
 ### BookPage props
 
@@ -1465,6 +1553,7 @@ function Demo() {
 | Selector | Static selector | Description |
 | --- | --- | --- |
 | root | `.mantine-Book-root` | Book play-zone (twice the page width); the stacked pages live inside it |
+| frame | `.mantine-Book-frame` | What is in view of a `withCover` book, one page when closed and two when open: carries the inside cover and the focus ring |
 | page | `.mantine-Book-page` | Positioning wrapper of one page in the stack (z-ordered per page state) |
 
 **Book CSS variables**
@@ -1480,6 +1569,7 @@ function Demo() {
 | Selector | Attribute | Condition | Value |
 | --- | --- | --- | --- |
 | root | `data-disabled` | `disabled` prop is set (drag interaction removed on every page) | - |
+| root | `data-cover` | `withCover` prop is set | - |
 
 ### BookPage Styles API reference
 
