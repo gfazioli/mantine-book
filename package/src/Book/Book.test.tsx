@@ -712,8 +712,8 @@ describe('Book withCover', () => {
     expect(root.style.transform).toBe('');
   });
 
-  it('slides with the hand that turns the cover, and back when it lets go', async () => {
-    const onPageChange = jest.fn();
+  /** A cover in the hand of a mouse, in a play-zone that slides as in a browser. */
+  const takeCover = (onPageChange = jest.fn()) => {
     const { container } = render(
       <Book withCover width={300} height={400} onPageChange={onPageChange}>
         {fastPages(2)}
@@ -722,6 +722,11 @@ describe('Book withCover', () => {
     const { stage } = layers(container);
     const shift = () => Number.parseFloat(stage.style.transform.slice('translateX('.length));
     const cover = container.querySelector<HTMLElement>('[class*="restSheet"]')!;
+    const rects = jest
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(() => ({ left: shift(), top: 0, width: 600, height: 400 }) as DOMRect);
+    const now = jest.spyOn(performance, 'now');
+    now.mockReturnValue(1000);
     const fire = (target: EventTarget, type: string, clientX: number) => {
       const event = new Event(type, { bubbles: true, cancelable: true });
       Object.assign(event, {
@@ -735,19 +740,57 @@ describe('Book withCover', () => {
         target.dispatchEvent(event);
       });
     };
-    const now = jest.spyOn(performance, 'now');
-    now.mockReturnValue(1000);
-    fire(cover, 'pointerdown', 600);
-    fire(window, 'pointermove', 450);
-    expect(shift()).toBeCloseTo(-150 * 0.75, 0); // a quarter of the turn
-    fire(window, 'pointermove', 310);
-    expect(shift()).toBeCloseTo(-150 * 0.516, 0);
-    now.mockReturnValue(2000);
-    fire(window, 'pointermove', 311);
-    fire(window, 'pointerup', 311); // before the middle, not a swipe
-    now.mockRestore();
+    return {
+      shift,
+      press: (x: number) => fire(cover, 'pointerdown', x),
+      move: (x: number) => fire(window, 'pointermove', x),
+      // Too late for a swipe
+      letGo: (x: number) => {
+        now.mockReturnValue(2000);
+        fire(window, 'pointermove', x);
+        fire(window, 'pointerup', x);
+        now.mockRestore();
+        rects.mockRestore();
+      },
+    };
+  };
+
+  it('slides with the hand that turns the cover, and back when it lets go', async () => {
+    const onPageChange = jest.fn();
+    const { shift, press, move, letGo } = takeCover(onPageChange);
+    // Closed: the free edge is at 450, the spine at 150.
+    press(450);
+    move(400);
+    expect(shift()).toBeGreaterThan(-140);
+    expect(shift()).toBeLessThan(-100);
+    letGo(401);
     await waitFor(() => expect(shift()).toBe(-150));
     expect(onPageChange).not.toHaveBeenCalledWith(1);
+  });
+
+  it('does not open by itself when the cover is taken near the spine', () => {
+    const { shift, press, move } = takeCover();
+    press(200); // 50 px from the spine
+    move(195);
+    const slid = shift();
+    for (let i = 0; i < 20; i++) {
+      move(195 + (i % 2) * 0.01);
+    }
+    expect(Math.abs(shift() - slid)).toBeLessThan(5);
+    // Brought back where it was taken, it is closed again.
+    for (let i = 0; i < 6; i++) {
+      move(200);
+    }
+    expect(shift()).toBeCloseTo(-150, 0);
+  });
+
+  it('goes back to its place with a cover pulled back while still in the hand', () => {
+    const { shift, press, move } = takeCover();
+    press(450);
+    move(300);
+    expect(shift()).toBeGreaterThan(-130);
+    move(455);
+    expect(shift()).toBe(-150);
   });
 
   it('applies no shift without withCover', () => {

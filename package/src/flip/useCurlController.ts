@@ -76,6 +76,9 @@ export interface CurlController extends FoldView {
   };
 }
 
+/** A slide is a quarter of what moves it at most: four passes leave less than a pixel. */
+const MAX_SLIDE_PASSES = 4;
+
 /**
  * Single source of truth for a Curl's fold. Owns the grab → drag →
  * release-settle state machine, built on {@link useDragController} +
@@ -113,6 +116,8 @@ export function useCurlController(options: CurlControllerOptions): CurlControlle
   const anchorRef = useRef<Point>({ x: W, y: 0 });
   // Where the pointer took the page: the edge starts from its rest, not from here.
   const grabXRef = useRef(W);
+  // Where the play-zone was at the press: a book with a cover slides while it turns.
+  const grabLeftRef = useRef(0);
   const lastTargetRef = useRef<Point | null>(null);
   const animator = useFlipAnimator();
 
@@ -195,6 +200,7 @@ export function useCurlController(options: CurlControllerOptions): CurlControlle
       // then rests in the left half). ANY point along that edge is valid.
       anchorRef.current = { x: flippedRef.current ? -W : W, y: Math.max(0, Math.min(H, local.y)) };
       grabXRef.current = local.x;
+      grabLeftRef.current = rootRef.current?.getBoundingClientRect().left ?? 0;
       lastTargetRef.current = null;
       // Start flat; the first move creates the fold (no pop on grab).
       setBoth(null, flippedRef.current);
@@ -204,22 +210,34 @@ export function useCurlController(options: CurlControllerOptions): CurlControlle
       // this drag's release and deadlock the queue.
       onFoldRef.current?.({ progress: 0, phase: 'grab' });
     },
-    [W, H, animator, setBoth]
+    [W, H, rootRef, animator, setBoth]
   );
 
   const handleMove = useCallback(
     (local: Point) => {
       const anchor = anchorRef.current;
-      const edge = { x: edgeUnderPointer(local.x, grabXRef.current, anchor.x), y: local.y };
-      const target = clampReflectionTarget(anchor, edge, W, H);
-      lastTargetRef.current = target;
-      const f = computeReflectionFold(anchor, target, W, H);
-      setBoth(f, flippedRef.current, signedCurl(anchor, target));
-      if (f) {
-        onFoldRef.current?.({ progress: f.progress, phase: 'move' });
+      const getSlide = () =>
+        (rootRef.current?.getBoundingClientRect().left ?? 0) - grabLeftRef.current;
+      // The hand, from where the book was at the press. The edge catches up with it and
+      // not with the slide its own turn causes, which would come back multiplied.
+      const x = local.x + getSlide();
+      const edgeX = edgeUnderPointer(x, grabXRef.current, anchor.x);
+
+      // The turn slides the book and the slide moves the edge: until the two agree.
+      for (let pass = 0; pass < MAX_SLIDE_PASSES; pass++) {
+        const slide = getSlide();
+        const target = clampReflectionTarget(anchor, { x: edgeX - slide, y: local.y }, W, H);
+        lastTargetRef.current = target;
+        const f = computeReflectionFold(anchor, target, W, H);
+        setBoth(f, flippedRef.current, signedCurl(anchor, target));
+        // No fold is a page brought back to where it rests, still in the hand.
+        onFoldRef.current?.({ progress: f?.progress ?? 0, phase: 'move' });
+        if (Math.abs(getSlide() - slide) < 1) {
+          break;
+        }
       }
     },
-    [W, H, setBoth, signedCurl]
+    [W, H, rootRef, setBoth, signedCurl]
   );
 
   const handleRelease = useCallback(

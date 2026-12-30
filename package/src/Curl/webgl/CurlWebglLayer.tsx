@@ -42,7 +42,7 @@ function cssColorToRgb(color: string | undefined): [number, number, number] {
 const getPixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
 
 /** Changes of a face that leave its markup as it was. */
-const FACE_EVENTS = ['input', 'change', 'load'];
+const FACE_EVENTS = ['input', 'change', 'load', 'scroll'];
 
 /**
  * How long (ms) a face must stay the same before its new picture is taken. The wait

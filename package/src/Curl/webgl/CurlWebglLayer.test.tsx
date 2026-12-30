@@ -115,6 +115,13 @@ it('takes again only the side that changed, once it is still', async () => {
   fireEvent.input(container.querySelector('input')!, { target: { value: 'hello' } });
   await settle(1000);
   expect(taken()).toEqual(['rest']);
+
+  // Nor is how far a box is scrolled, and its event does not bubble.
+  const box = container.querySelector('input')!.parentElement!;
+  box.scrollTop = 40;
+  fireEvent.scroll(box);
+  await settle(2000);
+  expect(taken()).toEqual(['rest']);
 });
 
 it('soon stops following a side that never stays the same', async () => {
