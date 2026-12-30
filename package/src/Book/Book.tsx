@@ -218,7 +218,8 @@ const PERSPECTIVE = 1700;
  *  - `frame` is what is in view: one page when closed, two when open.
  */
 function slideStyles(shift: number, width: number) {
-  // The slide left when a cover, that far from flat, starts to look wider than its page.
+  // A cover looks wider than its page below twice atan(width / perspective) from flat.
+  // This is a little more of the slide than what is left at that angle.
   const landing = (width / Math.PI) * Math.atan(width / PERSPECTIVE);
   return {
     stage: { transform: `translateX(${shift}px)` },
