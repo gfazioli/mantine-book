@@ -50,8 +50,8 @@ export async function captureFaceTexture(
 
 /**
  * What a face shows, as far as the DOM can tell: its paper, its markup, the
- * values of its fields and which of its pictures have arrived. Two equal
- * descriptions make the same picture.
+ * values of its fields, which of its pictures have arrived and how far its boxes
+ * are scrolled. Two equal descriptions make the same picture.
  */
 export function describeFace(node: HTMLElement | null): string {
   if (!node) {
@@ -66,6 +66,9 @@ export function describeFace(node: HTMLElement | null): string {
       const { value, checked } = element as HTMLInputElement;
       parts.push(`${value}|${checked}`);
     }
+  }
+  for (const { scrollLeft, scrollTop } of node.querySelectorAll('*')) {
+    parts.push(scrollLeft || scrollTop ? `${scrollLeft},${scrollTop}` : '');
   }
   return parts.join('\n');
 }

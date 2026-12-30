@@ -24,22 +24,32 @@
   outline-offset: 2px;
 }
 
-/* The two boxes around the pages, both the size of the play-zone: the outer one
-   cuts, the inner one slides (`slideStyles` in Book.tsx). */
-.layer {
+/* The two boxes around the pages (`slideStyles` in Book.tsx). The outer one cuts
+   what would make the document scroll, so never on the side where the text starts,
+   which does not scroll: a cover landing there leaves the play-zone for a moment. */
+.viewport {
   position: absolute;
-  inset: 0;
+  inset-block: 0;
+  inset-inline: -100% 0;
+  pointer-events: none;
+}
+
+/* The inner one slides, and is the play-zone. */
+.stage {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 50% 0;
   pointer-events: none;
 }
 
 /* withCover: what is in view, one page when the book is closed and two when it
    is open. It takes over the inside cover and the focus ring of the root, whose
-   box is always two pages wide. */
-.root[data-cover] {
+   box is always two pages wide. `:where`, so that a class of the user still wins. */
+.root:where([data-cover]) {
   background: none;
 }
 
-.root[data-cover]:focus-visible {
+.root:where([data-cover]):focus-visible {
   outline-color: transparent;
 }
 

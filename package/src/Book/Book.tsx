@@ -709,8 +709,8 @@ export const Book = factory<BookFactory>((_props) => {
           <VisuallyHidden aria-live="polite" aria-atomic="true">
             {announcement}
           </VisuallyHidden>
-          <div ref={viewportRef} className={classes.layer} style={slide?.viewport}>
-            <div ref={stageRef} className={classes.layer} style={slide?.stage}>
+          <div ref={viewportRef} className={classes.viewport} style={slide?.viewport}>
+            <div ref={stageRef} className={classes.stage} style={slide?.stage}>
               {sheets.map((child, index) => {
                 const flipped = index < effectiveTurned;
                 // While a fold is in flight (a user drag or a queue step), only that
