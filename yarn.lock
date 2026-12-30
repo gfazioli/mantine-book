@@ -1214,7 +1214,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@gfazioli/mantine-book@workspace:package"
   dependencies:
-    "@zumer/snapdom": "npm:^2.12.2"
+    "@zumer/snapdom": "npm:^2.24.18"
   peerDependencies:
     "@mantine/core": ">=9.0.0"
     "@mantine/hooks": ">=9.0.0"
@@ -4038,10 +4038,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@zumer/snapdom@npm:^2.12.2":
-  version: 2.12.2
-  resolution: "@zumer/snapdom@npm:2.12.2"
-  checksum: 10c0/169ae388843a44ef2d786483195602bd192199427c12507bca6f460823ce3ad26a3a97c6f249254856064894feb5d82a503bb062fc470dd0a14f7961d1845db7
+"@zumer/snapdom@npm:^2.24.18":
+  version: 2.24.18
+  resolution: "@zumer/snapdom@npm:2.24.18"
+  checksum: 10c0/27f9b83bf0fb272849799ab73ad898ce1d42b319bb11145aa989f61ef5fbd43670a1b3442aaa094664cd570ccc6f3ca862efa5b2689b37cf998428be44d4c4c7
   languageName: node
   linkType: hard
 

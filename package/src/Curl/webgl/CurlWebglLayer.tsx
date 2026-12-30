@@ -1,20 +1,21 @@
 'use client';
 
+import { useComputedColorScheme } from '@mantine/core';
 import React, {
   type CSSProperties,
   type ReactNode,
+  type RefObject,
   useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
-  useState,
 } from 'react';
 import type { ReflectionFold } from '../../flip/geometry';
 import { CurlGlRenderer } from './glRenderer';
 import { type CurlGlLease, CurlWebglPool } from './pool';
 import { CurlWebglPoolContext, type CurlWebglPoolHolder } from './poolContext';
-import { captureFaceTexture } from './snapshot';
+import { captureFaceTexture, describeFace, isFaceInTransition } from './snapshot';
 
 const DEFAULT_SHADOW_RGB: [number, number, number] = [0.1, 0.1, 0.12];
 
@@ -36,6 +37,19 @@ function cssColorToRgb(color: string | undefined): [number, number, number] {
   const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
   return [r / 255, g / 255, b / 255];
 }
+
+/** Pixels per CSS px of the pictures and of the canvas, never more than 2. */
+const getPixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
+
+/** Changes of a face that leave its markup as it was. */
+const FACE_EVENTS = ['input', 'change', 'load'];
+
+/**
+ * How long (ms) a face must stay the same before its new picture is taken. The wait
+ * doubles for every picture taken again, until a turn: a face that keeps changing (a
+ * clock, a counter) is soon photographed only when its page is taken.
+ */
+const CALM = 200;
 
 /** Last stretch of the turn over which the curl radius dives to ~0. */
 const RADIUS_TAIL = 0.18;
@@ -84,6 +98,16 @@ function renderFold(
   return true;
 }
 
+/** What each face showed, the one at rest first, and the picture taken of it. */
+interface FacePictures {
+  shows: string[];
+  images: HTMLImageElement[];
+}
+
+function isSame(a: string[] | undefined, b: string[] | undefined): boolean {
+  return a?.length === b?.length && !!a?.every((shows, index) => shows === b?.[index]);
+}
+
 export interface CurlWebglLayerProps {
   /** Sheet width in px (play-zone is 2×). */
   width: number;
@@ -103,8 +127,9 @@ export interface CurlWebglLayerProps {
   shadowColor?: string;
   /** Page background painted behind each captured face. */
   pageBackground?: string;
-  /** Front / back face content — rendered off-screen only as snapshot sources. */
-  frontContent: ReactNode;
+  /** The live resting sheet: the picture of the face at rest is taken from it. */
+  restSheetRef: RefObject<HTMLDivElement | null>;
+  /** The opposite face, mounted off-screen here while its picture may serve. */
   backContent: ReactNode;
   /**
    * Keep the face snapshots warm: capture eagerly at rest so a fold starts
@@ -126,14 +151,15 @@ export interface CurlWebglLayerProps {
 }
 
 /**
- * The opt-in WebGL "rounded" curl layer. Keeps the live faces as off-screen DOM
- * (interactive at rest in the parent) and snapshots them to plain images. The
- * GPU side is a SHARED pool ({@link CurlWebglPool}): inside a Book every page
- * borrows the same renderer/canvas while it folds (one context per book, not
- * per page); a standalone page owns a local pool-of-one. The canvas element is
- * adopted into this layer's positioned mount while the fold is active and
- * parked on release. Client-only; the parent lazy-mounts it so SSR / flat-mode
- * users pay nothing.
+ * The opt-in WebGL "rounded" curl layer. Turns pictures of the two faces: the
+ * one at rest taken from the live sheet, the opposite one from the copy mounted
+ * here. They are retaken when what the faces show has changed, never because
+ * React rendered again. The GPU side is a SHARED pool ({@link CurlWebglPool}):
+ * inside a Book every page borrows the same renderer/canvas while it folds (one
+ * context per book, not per page); a standalone page owns a local pool-of-one.
+ * The canvas element is adopted into this layer's positioned mount while the
+ * fold is active and parked on release. Client-only; the parent lazy-mounts it
+ * so SSR / flat-mode users pay nothing.
  */
 export function CurlWebglLayer(props: CurlWebglLayerProps) {
   const {
@@ -146,7 +172,7 @@ export function CurlWebglLayer(props: CurlWebglLayerProps) {
     shadowOpacity,
     shadowColor,
     pageBackground,
-    frontContent,
+    restSheetRef,
     backContent,
     onUnavailable,
     onReadyChange,
@@ -156,7 +182,6 @@ export function CurlWebglLayer(props: CurlWebglLayerProps) {
   const shadowColorRgb = useMemo(() => cssColorToRgb(shadowColor), [shadowColor]);
 
   const mountRef = useRef<HTMLDivElement | null>(null);
-  const frontRef = useRef<HTMLDivElement | null>(null);
   const backRef = useRef<HTMLDivElement | null>(null);
 
   // Pool: the Book's shared holder, or a local pool-of-one when standalone.
@@ -169,58 +194,46 @@ export function CurlWebglLayer(props: CurlWebglLayerProps) {
   // This layer's identity as a lease owner, and the live lease while folding.
   const ownerRef = useRef<symbol>(Symbol('curl-page'));
   const leaseRef = useRef<CurlGlLease | null>(null);
-  // CPU-side face snapshots — captured while warm (or on demand when the
-  // fold starts), uploaded on acquire.
-  const [snapshots, setSnapshots] = useState<{
-    key: string;
-    front: HTMLImageElement;
-    back: HTMLImageElement | null;
-  } | null>(null);
+  // CPU-side face pictures, the one at rest first — taken while warm (or on
+  // demand when the fold starts), uploaded on acquire.
+  const picturesRef = useRef<FacePictures | null>(null);
+  // What the pictures being taken show, `null` when none is.
+  const takingRef = useRef<string[] | null>(null);
   const uploadedRef = useRef(false);
+  const calmRef = useRef(CALM);
   const onUnavailableRef = useRef(onUnavailable);
   onUnavailableRef.current = onUnavailable;
   const onReadyChangeRef = useRef(onReadyChange);
   onReadyChangeRef.current = onReadyChange;
-  // Latest fold/flipped for the async/acquire first draw.
-  const foldRef = useRef(fold);
-  foldRef.current = fold;
-  const flippedRef = useRef(flipped);
-  flippedRef.current = flipped;
-  const curlRadiusRef = useRef(curlRadius);
-  curlRadiusRef.current = curlRadius;
-  const shadowOpacityRef = useRef(shadowOpacity);
-  shadowOpacityRef.current = shadowOpacity;
-  const shadowColorRgbRef = useRef(shadowColorRgb);
-  shadowColorRgbRef.current = shadowColorRgb;
 
   const hasBack = backContent != null;
 
-  // Snapshot validity: the key encodes everything a capture depends on. The
-  // cached images are drawable only while their key matches the CURRENT one —
-  // on a mismatch (e.g. `flipped` swapped which face rests) nothing draws and
-  // the parent keeps the flat fold visible until the fresh capture lands.
-  const captureKey = `${width}x${height}|${hasBack}|${flipped}`;
-  const needsCapture = (warm || active) && snapshots?.key !== captureKey;
+  // A buried page keeps no pictures: a 100-page book pays for one warm spread,
+  // and paging through it does not pile up two bitmaps per visited page.
+  const wanted = warm || active;
+  const colorScheme = useComputedColorScheme('light', { getInitialValueInEffect: false });
+  const faceKey = `${width}x${height}|${hasBack}|${flipped}|${colorScheme}`;
+  const getFaces = () => [restSheetRef.current, ...(hasBack ? [backRef.current] : [])];
+  const readFaces = () => getFaces().map((face) => `${faceKey}\n${describeFace(face)}`);
 
-  // Upload the cached face images to the leased renderer and draw the current
-  // fold — shared by the acquire effect (images already cached) and the
-  // capture effect (capture finishing while the lease is held).
-  const uploadAndDraw = (images = snapshots) => {
+  // Upload the pictures to the leased renderer and draw the current fold.
+  const uploadAndDraw = () => {
     const lease = leaseRef.current;
-    if (!lease || images?.key !== captureKey) {
+    const pictures = picturesRef.current;
+    if (!lease || !pictures) {
       return;
     }
-    lease.renderer.setFront(images.front);
-    lease.renderer.setBack(images.back);
+    lease.renderer.setFront(pictures.images[0]);
+    lease.renderer.setBack(pictures.images[1] ?? null);
     uploadedRef.current = true;
     const drew = renderFold(
       lease.renderer,
-      foldRef.current,
-      flippedRef.current,
+      fold,
+      flipped,
       width,
-      curlRadiusRef.current,
-      shadowOpacityRef.current,
-      shadowColorRgbRef.current
+      curlRadius,
+      shadowOpacity,
+      shadowColorRgb
     );
     // Report ready ONLY once a frame for this fold is really on the canvas —
     // on a programmatic turn the fold itself arrives on the first rAF tick,
@@ -230,8 +243,34 @@ export function CurlWebglLayer(props: CurlWebglLayerProps) {
       onReadyChangeRef.current?.(true);
     }
   };
-  const uploadAndDrawRef = useRef(uploadAndDraw);
-  uploadAndDrawRef.current = uploadAndDraw;
+
+  const takePictures = async (shows: string[]) => {
+    takingRef.current = shows;
+    const known = picturesRef.current;
+    const images: HTMLImageElement[] = [];
+    for (const [index, face] of getFaces().entries()) {
+      const image =
+        known?.shows[index] === shows[index]
+          ? known.images[index]
+          : face && (await captureFaceTexture(face, getPixelRatio()));
+      if (takingRef.current !== shows) {
+        return;
+      }
+      if (!image) {
+        takingRef.current = null;
+        onUnavailableRef.current?.();
+        return;
+      }
+      images.push(image);
+    }
+    takingRef.current = null;
+    picturesRef.current = { shows, images };
+    latestRef.current.uploadAndDraw();
+  };
+
+  // This render's own, for the effects and for the pictures that land later.
+  const latestRef = useRef({ readFaces, uploadAndDraw, takePictures });
+  latestRef.current = { readFaces, uploadAndDraw, takePictures };
 
   // Lease lifecycle — borrow the shared renderer while the fold is active,
   // adopt its canvas into this layer's mount, release (and park) on settle.
@@ -261,11 +300,14 @@ export function CurlWebglLayer(props: CurlWebglLayerProps) {
     canvas.style.width = '100%';
     canvas.style.height = '100%';
     mount.appendChild(canvas);
-    const dpr = typeof window === 'undefined' ? 1 : Math.min(window.devicePixelRatio || 1, 2);
-    lease.renderer.resize(width, height, dpr);
+    lease.renderer.resize(width, height, getPixelRatio());
     // The pooled canvas still holds the previous page's last frame.
     lease.renderer.clear();
-    uploadAndDrawRef.current();
+    // Only pictures of what the page shows at this moment. Until the new ones
+    // are taken the parent folds the live sheet, so nothing old is ever seen.
+    if (isSame(picturesRef.current?.shows, latestRef.current.readFaces())) {
+      latestRef.current.uploadAndDraw();
+    }
 
     return () => {
       leaseRef.current = null;
@@ -288,65 +330,72 @@ export function CurlWebglLayer(props: CurlWebglLayerProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Capture the faces into plain images, keyed on everything the snapshot
-  // depends on (size, back presence, which side rests/lifts) — including the
-  // post-settle `flipped` swap, so the snapshots are ready before the next
-  // (backward) drag. Runs only while WARM (top-of-stack) or once the fold
-  // actually starts (`active`): buried pages skip the snapshot work entirely,
-  // so a 100-page book pays for one warm spread, not 200 captures. A capture
-  // landing while the lease is held uploads and draws immediately.
+  // Keep the pictures true to the faces: taken as soon as the page is wanted,
+  // again once a change in what they show has settled, and at the start of a
+  // fold that finds them old. A turn already on the canvas is left alone.
   useEffect(() => {
-    if (!needsCapture) {
+    if (!wanted) {
+      picturesRef.current = null;
+      takingRef.current = null;
       return;
     }
-    const dpr = typeof window === 'undefined' ? 1 : Math.min(window.devicePixelRatio || 1, 2);
-    let cancelled = false;
-    (async () => {
-      // Resolve the page background (the CSS var) so the snapshot's opaque base
-      // matches the sheet colour instead of defaulting to white.
-      const bg = frontRef.current
-        ? getComputedStyle(frontRef.current).backgroundColor || '#ffffff'
-        : '#ffffff';
-      const front = frontRef.current ? await captureFaceTexture(frontRef.current, dpr, bg) : null;
-      if (cancelled) {
-        return;
-      }
-      if (!front) {
-        onUnavailableRef.current?.();
-        return;
-      }
-      let back: HTMLImageElement | null = null;
-      if (hasBack && backRef.current) {
-        back = await captureFaceTexture(backRef.current, dpr, bg);
-        if (cancelled) {
-          return;
-        }
-        if (!back) {
-          onUnavailableRef.current?.();
-          return;
-        }
-      }
-      const images = { key: captureKey, front, back };
-      setSnapshots(images);
-      uploadAndDrawRef.current(images);
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [captureKey, needsCapture, hasBack]);
-
-  // Evict the cached snapshots once the page goes COLD (not warm, not
-  // folding): without this, paging through a big book would accumulate two
-  // decoded bitmaps per VISITED page — memory scaling with pages visited
-  // instead of with the warm spread. A cold page that surfaces again
-  // recaptures eagerly (warm) or on demand as its fold starts.
-  useEffect(() => {
-    if (!warm && !active) {
-      setSnapshots(null);
+    if (active) {
+      calmRef.current = CALM;
     }
-  }, [warm, active]);
+    const faces = getFaces().filter((face) => face !== null);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const checkLater = () => {
+      clearTimeout(timer);
+      timer = setTimeout(check, calmRef.current);
+    };
+    const check = () => {
+      if (uploadedRef.current) {
+        return;
+      }
+      if (!active && faces.some(isFaceInTransition)) {
+        checkLater();
+        return;
+      }
+      const shows = latestRef.current.readFaces();
+      if (!isSame(shows, takingRef.current ?? picturesRef.current?.shows)) {
+        if (picturesRef.current) {
+          calmRef.current *= 2;
+        }
+        latestRef.current.takePictures(shows);
+      }
+    };
+    check();
+
+    const observer = new MutationObserver(checkLater);
+    for (const face of faces) {
+      observer.observe(face, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+      });
+      for (const type of FACE_EVENTS) {
+        face.addEventListener(type, checkLater, true);
+      }
+    }
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+      for (const face of faces) {
+        for (const type of FACE_EVENTS) {
+          face.removeEventListener(type, checkLater, true);
+        }
+      }
+    };
+  }, [wanted, active, faceKey, restSheetRef]);
+
+  // A picture that lands after the page is gone goes nowhere.
+  useEffect(
+    () => () => {
+      takingRef.current = null;
+    },
+    []
+  );
 
   // Draw each frame while folding (lease held + textures uploaded). This is
   // also where `ready` usually turns on: the first fold of a programmatic
@@ -383,19 +432,18 @@ export function CurlWebglLayer(props: CurlWebglLayerProps) {
 
   return (
     <>
-      {/* Once both snapshots are cached, a turn needs only the images.
-          The temporary React copies must never participate in keyboard navigation. */}
-      {needsCapture && (
-        <>
-          <div ref={frontRef} style={captureStyle} aria-hidden="true" inert>
-            {frontContent}
-          </div>
-          {hasBack && (
-            <div ref={backRef} style={captureStyle} aria-hidden="true" inert>
-              {backContent}
-            </div>
-          )}
-        </>
+      {/* The opposite face, mounted while its picture may serve. Out of sight
+          and out of reach: nothing in it can take the focus. */}
+      {wanted && hasBack && (
+        <div
+          key={flipped ? 'front' : 'back'}
+          ref={backRef}
+          style={captureStyle}
+          aria-hidden="true"
+          inert
+        >
+          {backContent}
+        </div>
       )}
       {/* Positioned mount the SHARED canvas is adopted into while folding. */}
       <div

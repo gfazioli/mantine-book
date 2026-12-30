@@ -46,7 +46,7 @@
   },
   "repository": "https://github.com/gfazioli/mantine-book.git",
   "dependencies": {
-    "@zumer/snapdom": "^2.12.2"
+    "@zumer/snapdom": "^2.24.18"
   },
   "peerDependencies": {
     "@mantine/core": ">=9.0.0",

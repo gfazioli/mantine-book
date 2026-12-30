@@ -322,6 +322,7 @@ export const Curl = factory<CurlFactory>((_props) => {
   /* --- Fold controller (single source of truth) ----------------- */
 
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const restSheetRef = useRef<HTMLDivElement | null>(null);
 
   // Owns the grab → drag → release-settle state machine (reflection fold). The
   // DOM renderer below and the future WebGL renderer both consume this one
@@ -480,6 +481,7 @@ export const Curl = factory<CurlFactory>((_props) => {
           flipped). Full when idle; clipped to the still-flat (spine-side)
           region while folding so the lifted area shows the background. */}
       <div
+        ref={restSheetRef}
         {...getStyles('restSheet', {
           style: {
             left: restLeft,
@@ -611,7 +613,7 @@ export const Curl = factory<CurlFactory>((_props) => {
             curlRadius={radius}
             shadowOpacity={shadowOp}
             shadowColor={resolvedShadowColor}
-            frontContent={restFaceNode}
+            restSheetRef={restSheetRef}
             backContent={liftFaceNode}
             warm={warmSnapshots}
             onUnavailable={() => setWebglFailed(true)}
