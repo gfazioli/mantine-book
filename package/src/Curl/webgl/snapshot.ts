@@ -13,19 +13,28 @@
  * cross-origin stylesheet cssRules and throw); text falls back to a system font
  * in the snapshot, which is fine for a page mid-curl.
  *
+ * A sheet taken while it folds is cut along the crease: the picture is of the
+ * whole of it.
+ *
  * Returns `null` if capture fails — the caller then falls back to the DOM curl.
  */
 export async function captureFaceTexture(
   node: HTMLElement,
-  pixelRatio: number,
-  backgroundColor?: string
+  pixelRatio: number
 ): Promise<HTMLImageElement | null> {
   try {
     const { snapdom } = await import('@zumer/snapdom');
     const img = await snapdom.toPng(node, {
       dpr: pixelRatio,
-      backgroundColor,
+      // The opaque base under the face, in the colour of its page.
+      backgroundColor: getComputedStyle(node).backgroundColor || '#ffffff',
       embedFonts: false,
+      plugins: [
+        {
+          name: 'whole-sheet',
+          afterClone: ({ clone }) => clone?.style.setProperty('clip-path', 'none'),
+        },
+      ],
     });
     if (!img.complete) {
       await new Promise<void>((resolve, reject) => {
@@ -37,4 +46,36 @@ export async function captureFaceTexture(
   } catch {
     return null;
   }
+}
+
+/**
+ * What a face shows, as far as the DOM can tell: its paper, its markup, the
+ * values of its fields and which of its pictures have arrived. Two equal
+ * descriptions make the same picture.
+ */
+export function describeFace(node: HTMLElement | null): string {
+  if (!node) {
+    return '';
+  }
+  const { backgroundColor, backgroundImage, color } = getComputedStyle(node);
+  const parts = [backgroundColor, backgroundImage, color, node.innerHTML];
+  for (const element of node.querySelectorAll('input, textarea, select, img')) {
+    if (element instanceof HTMLImageElement) {
+      parts.push(String(element.complete));
+    } else {
+      const { value, checked } = element as HTMLInputElement;
+      parts.push(`${value}|${checked}`);
+    }
+  }
+  return parts.join('\n');
+}
+
+/** True while something in the face is on its way to a new style. */
+export function isFaceInTransition(node: HTMLElement): boolean {
+  return (
+    typeof CSSTransition !== 'undefined' &&
+    node
+      .getAnimations({ subtree: true })
+      .some((animation) => animation instanceof CSSTransition && animation.playState === 'running')
+  );
 }
