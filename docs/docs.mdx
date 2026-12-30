@@ -109,17 +109,24 @@ page to compare them:
 
 <Demo data={demos.variant} />
 
-To prepare a `rounded` turn, the book temporarily renders extra copies of the
-two faces off screen. They cannot receive focus and are removed once the
-snapshots are ready. Effects inside a face may run more than once, so clean
-them up on unmount. Use React's `useId` for labels and other ID references
-to keep each copy's IDs unique.
+To have a `rounded` turn ready, the pages in view keep their opposite side
+mounted off screen. Nothing in it can take the focus, but its effects run there
+too, and while a page folds a side can be mounted twice: clean the effects up on
+unmount, and use React's `useId` for labels and other ID references.
+
+The turn shows the page as it is, with its state and its fields: a snapshot is
+taken again whenever a side shows something else, never for a render that changes
+nothing. A `canvas` or a `video` that changes on its own goes unnoticed: the turn
+shows it as it was at the last change.
 
 ### Curl radius
 
 `curlRadius` (rounded only, in px, default ~0.32 × width) sets how tightly the
 page wraps: a smaller radius makes a tight roll that turns the page sooner, a
-larger one a gentle, loose curl. Drag the slider, then drag the page:
+larger one a gentle, loose curl. The paper goes around that radius, so a larger
+one also keeps the edge further behind the pointer: on a page of 260px up to
+145px with the default, 60px with `curlRadius={25}`. Drag the slider, then drag
+the page:
 
 <Demo data={demos.curlRadius} />
 
@@ -131,6 +138,15 @@ pages rest in the right half and the curl sweeps left toward the spine, so a
 `width={260}` book occupies a `520px`-wide box.
 
 <Demo data={demos.dimensions} />
+
+### Responsive size
+
+`width` and `height` are numbers of pixels: the curl is computed from them. For a
+book that fits every screen, pick the numbers with `useMatches` (or
+`useElementSize`, to follow a container), and remember that an open book is two
+pages wide:
+
+<Demo data={demos.responsive} />
 
 ## Multi-page books
 
@@ -190,6 +206,10 @@ curl is indistinguishable, and the flat path keeps long runs smooth — while
 the final landing page turns with the book's variant. Try hammering the
 next arrow.
 
+The book never turns past its covers, but the `page` you hold is yours: a button
+that adds 2 must stop at `pageCount * 2 - 1`, as the `Pager` below does, or the
+state goes on past the end and the way back takes as many clicks.
+
 <Demo data={demos.groupControls} />
 
 ## Covers
@@ -201,8 +221,9 @@ keep their soft curl (a page can opt in or out with its own `hard` prop).
 Rigid pages are pure DOM — no WebGL even in a `rounded` book, so covers are
 always crisp and cost nothing on the GPU. And the **closed book is
 compact**: at either end the single visible page is centered on the
-play-zone, sliding into the two-page spread as the cover opens — the slide
-is a CSS transition, disabled under `prefers-reduced-motion`. Drag the cover
+play-zone, sliding into the two-page spread as the cover opens. The slide goes
+with the turn, whether the cover is moved by hand, by key or through `page`, and
+the focus ring goes around what is in view: one page, then two. Drag the cover
 slowly to feel the difference: it stays flat all the way over.
 
 <Demo data={demos.withCover} />
@@ -245,12 +266,17 @@ content, so transparent content sits on a solid page.
 inside cover: a base under the whole stack, visible where no page rests (the
 left half before the first turn, the right half past the last) and through
 the curl of the first and last page — between two inner pages the natural
-reveal is the next page itself. On a single `Book.Page` it paints a layer
-under that page only, for standalone peel effects.
+reveal is the next page itself. A closed `withCover` book shows its cover only,
+and the inside cover comes into view as it opens. On a single `Book.Page` it
+paints a layer under that page only, for standalone peel effects.
 
 <Demo data={demos.pageBackground} />
 
 ## Interaction and release
+
+A page can be taken anywhere. Away from its free edge it starts to turn from
+where it rests, and the edge catches up with the pointer little by little: the
+two meet at the spine.
 
 When you release a drag the page settles with an animation over `flippingTime`
 ms. `flipThreshold` (0–100, percent of a full turn) is the cutoff: drag past it

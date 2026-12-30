@@ -7,6 +7,7 @@ import {
   propsSnippet,
   VISIBLE_OVERFLOW,
   withFaceFile,
+  usePageSize,
 } from './_book-demo-kit';
 
 const code = (props: Record<string, any>) => `
@@ -34,8 +35,9 @@ ${
 `;
 
 function Demo({ variant, withBack }: { variant?: 'flat' | 'rounded'; withBack?: boolean }) {
+  const pageSize = usePageSize(260, 360);
   return (
-    <Book key={`${variant}-${withBack}`} variant={variant} width={260} height={360}>
+    <Book key={`${variant}-${withBack}`} variant={variant} {...pageSize}>
       <Book.Page>
         <Book.Page.Front>
           <Face label="Front A" color={FRONT_COLOR} />

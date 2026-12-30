@@ -2,7 +2,7 @@ import { Book } from '@gfazioli/mantine-book';
 import { Badge, Stack } from '@mantine/core';
 import { MantineDemo } from '@mantinex/demo';
 import { useState } from 'react';
-import { Face, propsSnippet, VISIBLE_OVERFLOW, withFaceFile } from './_book-demo-kit';
+import { Face, propsSnippet, VISIBLE_OVERFLOW, withFaceFile, usePageSize } from './_book-demo-kit';
 
 // One color pair per page so the stack order reads at a glance.
 const PAGES: Array<{ front: string; back: string }> = [
@@ -53,12 +53,13 @@ function Demo() {
 `;
 
 function Demo({ variant }: { variant?: 'flat' | 'rounded' }) {
+  const pageSize = usePageSize(260, 360);
   const [page, setPage] = useState(0);
   const lastFace = PAGES.length * 2 - 1;
 
   return (
     <Stack align="center" gap="md">
-      <Book key={variant} variant={variant} width={260} height={360} onPageChange={setPage}>
+      <Book key={variant} variant={variant} {...pageSize} onPageChange={setPage}>
         {PAGES.map((colors, index) => (
           <Book.Page key={index}>
             <Book.Page.Front>

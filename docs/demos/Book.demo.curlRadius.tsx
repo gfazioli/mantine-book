@@ -1,6 +1,13 @@
 import { Book } from '@gfazioli/mantine-book';
 import { MantineDemo } from '@mantinex/demo';
-import { BACK_COLOR, Face, FRONT_COLOR, VISIBLE_OVERFLOW, withFaceFile } from './_book-demo-kit';
+import {
+  BACK_COLOR,
+  Face,
+  FRONT_COLOR,
+  VISIBLE_OVERFLOW,
+  withFaceFile,
+  usePageSize,
+} from './_book-demo-kit';
 
 const code = `
 import { Book } from '@gfazioli/mantine-book';
@@ -23,8 +30,9 @@ function Demo() {
 `;
 
 function Demo({ curlRadius }: { curlRadius?: number }) {
+  const pageSize = usePageSize(260, 360);
   return (
-    <Book variant="rounded" curlRadius={curlRadius} width={260} height={360}>
+    <Book variant="rounded" curlRadius={curlRadius} {...pageSize}>
       <Book.Page>
         <Book.Page.Front>
           <Face label="Front A" color={FRONT_COLOR} />

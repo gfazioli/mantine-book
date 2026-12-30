@@ -1,6 +1,6 @@
 import { Book } from '@gfazioli/mantine-book';
 import { MantineDemo } from '@mantinex/demo';
-import { propsSnippet, VISIBLE_OVERFLOW } from './_book-demo-kit';
+import { propsSnippet, VISIBLE_OVERFLOW, usePageSize } from './_book-demo-kit';
 
 const FRONT_IMG =
   'https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-7.png';
@@ -46,13 +46,14 @@ ${
 `;
 
 function Demo({ variant, fit }: { variant?: 'flat' | 'rounded'; fit?: 'landscape' | 'full page' }) {
+  const pageSize = usePageSize(260, 360);
   const imgStyle =
     fit === 'full page'
       ? ({ width: '100%', height: '100%', objectFit: 'cover' } as const)
       : undefined;
 
   return (
-    <Book key={`${variant}-${fit}`} variant={variant} width={260} height={360}>
+    <Book key={`${variant}-${fit}`} variant={variant} {...pageSize}>
       <Book.Page>
         <Book.Page.Front>
           <img src={FRONT_IMG} alt="Front cover artwork" crossOrigin="anonymous" style={imgStyle} />

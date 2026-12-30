@@ -3,7 +3,7 @@ import { ActionIcon, Badge, Group, Slider, Stack } from '@mantine/core';
 import { MantineDemo } from '@mantinex/demo';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { useState } from 'react';
-import { Face, propsSnippet, VISIBLE_OVERFLOW, withFaceFile } from './_book-demo-kit';
+import { Face, propsSnippet, VISIBLE_OVERFLOW, withFaceFile, usePageSize } from './_book-demo-kit';
 
 const PAGE_COUNT = 100;
 const W = 220;
@@ -63,6 +63,7 @@ export function Pager({
 
       <Slider
         w={sliderWidth}
+        maw="100%"
         min={0}
         max={pageCount}
         value={draggedSpread ?? activeSpread}
@@ -168,6 +169,7 @@ function Pager({
 
       <Slider
         w={sliderWidth}
+        maw="100%"
         min={0}
         max={pageCount}
         value={draggedSpread ?? activeSpread}
@@ -208,6 +210,7 @@ function Demo({
   variant?: 'flat' | 'rounded';
   riffleDuration?: number;
 }) {
+  const pageSize = usePageSize(W, H);
   const [page, setPage] = useState(0);
 
   return (
@@ -216,8 +219,7 @@ function Demo({
         key={variant}
         variant={variant}
         riffleDuration={riffleDuration}
-        width={W}
-        height={H}
+        {...pageSize}
         page={page}
         onPageChange={setPage}
         pages={PAGES}

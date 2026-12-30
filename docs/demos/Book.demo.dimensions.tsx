@@ -1,6 +1,13 @@
 import { Book } from '@gfazioli/mantine-book';
 import { MantineDemo } from '@mantinex/demo';
-import { BACK_COLOR, Face, FRONT_COLOR, VISIBLE_OVERFLOW, withFaceFile } from './_book-demo-kit';
+import {
+  BACK_COLOR,
+  Face,
+  FRONT_COLOR,
+  VISIBLE_OVERFLOW,
+  withFaceFile,
+  usePageSize,
+} from './_book-demo-kit';
 
 const code = `
 import { Book } from '@gfazioli/mantine-book';
@@ -33,8 +40,9 @@ function Demo({
   width?: number;
   height?: number;
 }) {
+  const pageSize = usePageSize(width ?? 240, height ?? 340);
   return (
-    <Book key={variant} variant={variant} width={width} height={height}>
+    <Book key={variant} variant={variant} {...pageSize}>
       <Book.Page>
         <Book.Page.Front>
           <Face label="Front A" color={FRONT_COLOR} />

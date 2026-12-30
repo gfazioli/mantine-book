@@ -9,6 +9,7 @@ import {
   propsSnippet,
   VISIBLE_OVERFLOW,
   withFaceFile,
+  usePageSize,
 } from './_book-demo-kit';
 
 const code = (props: Record<string, any>) => `
@@ -55,13 +56,14 @@ function Demo() {
 `;
 
 function Demo({ variant }: { variant?: 'flat' | 'rounded' }) {
+  const pageSize = usePageSize(260, 360);
   const [progress, setProgress] = useState(0);
   const [phase, setPhase] = useState<'grab' | 'move' | 'settle' | '—'>('—');
   const [flipped, setFlipped] = useState(false);
 
   return (
     <div>
-      <Book key={variant} variant={variant} width={260} height={360}>
+      <Book key={variant} variant={variant} {...pageSize}>
         <Book.Page
           onFold={(info) => {
             setProgress(info.progress);

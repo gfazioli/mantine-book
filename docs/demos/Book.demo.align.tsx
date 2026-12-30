@@ -1,6 +1,6 @@
 import { Book } from '@gfazioli/mantine-book';
 import { MantineDemo } from '@mantinex/demo';
-import { propsSnippet, VISIBLE_OVERFLOW } from './_book-demo-kit';
+import { propsSnippet, VISIBLE_OVERFLOW, usePageSize } from './_book-demo-kit';
 
 type Align = 'start' | 'center' | 'end';
 
@@ -68,12 +68,12 @@ function Demo({
   horizontal?: Align;
   vertical?: Align;
 }) {
+  const pageSize = usePageSize(260, 360);
   return (
     <Book
       key={variant}
       variant={variant}
-      width={260}
-      height={360}
+      {...pageSize}
       pageBackground="#f1f3f5"
       align={{ horizontal, vertical }}
     >
