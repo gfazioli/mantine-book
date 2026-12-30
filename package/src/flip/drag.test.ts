@@ -302,6 +302,28 @@ describe('useDragController', () => {
     });
   });
 
+  it('leaves nothing on window after a gesture, however often it rendered meanwhile', () => {
+    const add = jest.spyOn(window, 'addEventListener');
+    const remove = jest.spyOn(window, 'removeEventListener');
+    const { hook } = setup();
+    for (let i = 0; i < 3; i++) {
+      act(() => hook.result.current.onPointerDown(downEvent({ clientX: 100 })));
+      hook.rerender();
+      fireWindow('pointermove', { clientX: 200 });
+      hook.rerender();
+      fireWindow('pointerup', { clientX: 200 });
+    }
+    // The gestures share their listeners: what the last one removed was all there is.
+    for (const type of ['pointermove', 'pointerup', 'pointercancel']) {
+      const of = (calls: unknown[][]) =>
+        new Set(calls.filter((call) => call[0] === type).map((call) => call[1]));
+      expect(of(add.mock.calls).size).toBe(1);
+      expect(of(remove.mock.calls)).toEqual(of(add.mock.calls));
+    }
+    add.mockRestore();
+    remove.mockRestore();
+  });
+
   it('detaches the window listeners on unmount', () => {
     const { hook, onMove } = setup();
     act(() => hook.result.current.onPointerDown(downEvent({ clientX: 100 })));

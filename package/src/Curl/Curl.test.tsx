@@ -195,6 +195,21 @@ describe('Curl release semantics', () => {
     expect(root.getAttribute('data-flipped')).not.toBeNull();
   });
 
+  it('starts from where the page rests when it is taken away from its edge', () => {
+    const { root, onFold } = renderCurl();
+    const progress = () => onFold.mock.calls.at(-1)![0].progress;
+    // Taken in the middle of the page, half a page from the edge.
+    firePointer(root, 'pointerdown', { clientX: W + W / 2, clientY: 300 });
+    firePointer(window, 'pointermove', { clientX: W + W / 2 - 3, clientY: 300 });
+    expect(progress()).toBeGreaterThan(0);
+    expect(progress()).toBeLessThan(2);
+    // The two meet at the spine, where the release changes its mind.
+    firePointer(window, 'pointermove', { clientX: W + 2, clientY: 300 });
+    expect(progress()).toBeLessThan(50);
+    firePointer(window, 'pointermove', { clientX: W - 2, clientY: 300 });
+    expect(progress()).toBeGreaterThan(50);
+  });
+
   it('snaps back a slow short drag (under the threshold, not a swipe)', async () => {
     const { root, onFold, onFlip } = renderCurl();
     firePointer(root, 'pointerdown', { clientX: W + W, clientY: 300 });
