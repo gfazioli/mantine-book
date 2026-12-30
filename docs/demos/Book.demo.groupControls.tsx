@@ -3,7 +3,7 @@ import { ActionIcon, Badge, Group, Stack, UnstyledButton } from '@mantine/core';
 import { MantineDemo } from '@mantinex/demo';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { useState } from 'react';
-import { Face, propsSnippet, VISIBLE_OVERFLOW, withFaceFile } from './_book-demo-kit';
+import { Face, propsSnippet, VISIBLE_OVERFLOW, withFaceFile, usePageSize } from './_book-demo-kit';
 
 const COLORS: Array<{ front: string; back: string }> = [
   { front: '#4263eb', back: '#3b5bdb' },
@@ -209,6 +209,7 @@ function Demo({
   riffleDuration?: number;
   turnOrigin?: TurnOrigin;
 }) {
+  const pageSize = usePageSize(260, 360);
   const [page, setPage] = useState(0);
 
   return (
@@ -219,8 +220,7 @@ function Demo({
         flippingTime={flippingTime}
         riffleDuration={riffleDuration}
         turnOrigin={turnOrigin}
-        width={260}
-        height={360}
+        {...pageSize}
         page={page}
         onPageChange={setPage}
         pages={PAGES}

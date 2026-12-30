@@ -1,6 +1,6 @@
 import { Book } from '@gfazioli/mantine-book';
 import { MantineDemo } from '@mantinex/demo';
-import { VISIBLE_OVERFLOW } from './_book-demo-kit';
+import { VISIBLE_OVERFLOW, usePageSize } from './_book-demo-kit';
 
 const code = `
 import { Book } from '@gfazioli/mantine-book';
@@ -42,14 +42,14 @@ function Demo({
   pageBackground?: string;
   revealBackground?: string;
 }) {
+  const pageSize = usePageSize(260, 360);
   return (
     <Book
       key={variant}
       variant={variant}
       pageBackground={pageBackground}
       revealBackground={revealBackground}
-      width={260}
-      height={360}
+      {...pageSize}
     >
       <Book.Page>
         <Book.Page.Front>

@@ -1,4 +1,5 @@
 import { Box, Group, SegmentedControl, Stack, Text } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import type { ReactNode } from 'react';
 
 /**
@@ -13,6 +14,18 @@ import type { ReactNode } from 'react';
 /** Default face colours used across the demos (blue Front A / orange Back B). */
 export const FRONT_COLOR = '#4263eb';
 export const BACK_COLOR = '#e8590c';
+
+/**
+ * The size of the pages of a live demo: the one its code shows, smaller on a
+ * phone, where a book of two such pages would be wider than the screen (the
+ * *Responsive size* section shows how a page of your own does it). The static HTML
+ * has the desktop size, so the page does not move under a desktop reader.
+ */
+export function usePageSize(width: number, height: number) {
+  const phone = useMediaQuery('(max-width: 48em)', false);
+  const scale = phone ? Math.min(1, 150 / width) : 1;
+  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+}
 
 /** The standard labeled face. */
 export function Face({ label, color }: { label: string; color: string }) {

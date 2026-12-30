@@ -1,6 +1,6 @@
 import { Book, type BookPageData } from '@gfazioli/mantine-book';
 import { MantineDemo } from '@mantinex/demo';
-import { Face, VISIBLE_OVERFLOW, withFaceFile } from './_book-demo-kit';
+import { Face, VISIBLE_OVERFLOW, withFaceFile, usePageSize } from './_book-demo-kit';
 
 const code = `
 import { Book, type BookPageData } from '@gfazioli/mantine-book';
@@ -44,7 +44,8 @@ const PAGES: BookPageData[] = [
 ];
 
 function Demo() {
-  return <Book width={260} height={360} pages={PAGES} />;
+  const pageSize = usePageSize(260, 360);
+  return <Book {...pageSize} pages={PAGES} />;
 }
 
 export const pages: MantineDemo = {

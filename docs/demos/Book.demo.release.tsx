@@ -1,6 +1,13 @@
 import { Book } from '@gfazioli/mantine-book';
 import { MantineDemo } from '@mantinex/demo';
-import { BACK_COLOR, Face, FRONT_COLOR, VISIBLE_OVERFLOW, withFaceFile } from './_book-demo-kit';
+import {
+  BACK_COLOR,
+  Face,
+  FRONT_COLOR,
+  VISIBLE_OVERFLOW,
+  withFaceFile,
+  usePageSize,
+} from './_book-demo-kit';
 
 const code = `
 import { Book } from '@gfazioli/mantine-book';
@@ -35,6 +42,7 @@ function Demo({
   flipThreshold?: number;
   disabled?: boolean;
 }) {
+  const pageSize = usePageSize(260, 360);
   return (
     <Book
       key={variant}
@@ -42,8 +50,7 @@ function Demo({
       flippingTime={flippingTime}
       flipThreshold={flipThreshold}
       disabled={disabled}
-      width={260}
-      height={360}
+      {...pageSize}
     >
       <Book.Page>
         <Book.Page.Front>

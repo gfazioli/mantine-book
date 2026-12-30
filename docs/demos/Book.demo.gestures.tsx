@@ -1,7 +1,14 @@
 import { Book } from '@gfazioli/mantine-book';
 import { Text } from '@mantine/core';
 import { MantineDemo } from '@mantinex/demo';
-import { BACK_COLOR, Face, FRONT_COLOR, VISIBLE_OVERFLOW, withFaceFile } from './_book-demo-kit';
+import {
+  BACK_COLOR,
+  Face,
+  FRONT_COLOR,
+  VISIBLE_OVERFLOW,
+  withFaceFile,
+  usePageSize,
+} from './_book-demo-kit';
 
 const code = `
 import { Book } from '@gfazioli/mantine-book';
@@ -36,14 +43,14 @@ function Demo({
   swipeTimeThreshold?: number;
   mobileScrollSupport?: boolean;
 }) {
+  const pageSize = usePageSize(260, 360);
   return (
     <div>
       <Book
         swipeDistance={swipeDistance}
         swipeTimeThreshold={swipeTimeThreshold}
         mobileScrollSupport={mobileScrollSupport}
-        width={260}
-        height={360}
+        {...pageSize}
       >
         <Book.Page>
           <Book.Page.Front>

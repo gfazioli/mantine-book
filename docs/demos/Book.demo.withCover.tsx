@@ -3,7 +3,7 @@ import { ActionIcon, Group, Stack } from '@mantine/core';
 import { MantineDemo } from '@mantinex/demo';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { useState } from 'react';
-import { propsSnippet, VISIBLE_OVERFLOW } from './_book-demo-kit';
+import { propsSnippet, VISIBLE_OVERFLOW, usePageSize } from './_book-demo-kit';
 
 const PAGER_FILE = `import { ActionIcon, Group } from '@mantine/core';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
@@ -230,6 +230,7 @@ const PAGES: BookPageData[] = [
 ];
 
 function Demo({ withCover, variant }: { withCover?: boolean; variant?: 'flat' | 'rounded' }) {
+  const pageSize = usePageSize(240, 340);
   const [page, setPage] = useState(0);
 
   return (
@@ -238,8 +239,7 @@ function Demo({ withCover, variant }: { withCover?: boolean; variant?: 'flat' | 
         key={variant}
         variant={variant}
         withCover={withCover}
-        width={240}
-        height={340}
+        {...pageSize}
         page={page}
         onPageChange={setPage}
         pages={PAGES}
