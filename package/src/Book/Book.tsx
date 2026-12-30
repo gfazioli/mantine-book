@@ -41,7 +41,7 @@ import classes from './Book.module.css';
 /*  Public API                                                         */
 /* ------------------------------------------------------------------ */
 
-export type BookStylesNames = 'root' | 'page';
+export type BookStylesNames = 'root' | 'frame' | 'page';
 
 export type BookCssVariables = {
   root: '--curl-page-width' | '--curl-page-height' | '--curl-reveal-background';
@@ -117,8 +117,8 @@ export interface BookBaseProps extends BookInheritableProps {
    * RIGID around the spine (hard covers — flat 3D rotation, no curl; a page
    * can override with its own `hard`), and the closed book (either end) is
    * COMPACT — visually centered on the play-zone instead of sitting in one
-   * half, sliding into the two-page spread as the cover opens (the slide is
-   * a CSS transition, disabled under prefers-reduced-motion). @default false
+   * half, sliding into the two-page spread as the cover opens (the slide
+   * goes with the turn of the cover, by hand too). @default false
    */
   withCover?: boolean;
 }
@@ -189,6 +189,38 @@ function useShallowStableStyle(
 }
 
 /* ------------------------------------------------------------------ */
+/*  Slide of a book with a cover                                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * How far a `withCover` book is from the middle of its play-zone with `turned`
+ * pages over: closed at either end, its only page in view is centered.
+ */
+function restingShift(turned: number, total: number, width: number): number {
+  if (total === 0) {
+    return 0;
+  }
+  return turned === 0 ? -width / 2 : turned === total ? width / 2 : 0;
+}
+
+/**
+ * The inline styles of the slide. They are rendered at rest and written by hand
+ * on every frame of a turn, so that no page renders again for them:
+ *  - `stage` carries the pages;
+ *  - `viewport` cuts the empty half of a book off center, which would make a
+ *    narrow document scroll sideways. Not an open one, whose curls and shadows
+ *    may leave the play-zone;
+ *  - `frame` is what is in view: one page when closed, two when open.
+ */
+function slideStyles(shift: number) {
+  return {
+    stage: { transform: `translateX(${shift}px)` },
+    viewport: { overflowX: shift === 0 ? 'visible' : 'clip' },
+    frame: { insetInline: `${Math.abs(shift)}px` },
+  } as const;
+}
+
+/* ------------------------------------------------------------------ */
 /*  Memoized page wrapper                                              */
 /* ------------------------------------------------------------------ */
 
@@ -220,7 +252,7 @@ interface BookSheetProps {
   hard: boolean;
   className: string | undefined;
   style: React.CSSProperties | undefined;
-  onFoldStep: (index: number) => void;
+  onFoldStep: (index: number, progress: number) => void;
   onFlipStep: (index: number, flipped: boolean) => void;
 }
 
@@ -265,7 +297,7 @@ const BookSheet = memo(function BookSheet(props: BookSheetProps) {
     warmSnapshots: warm,
     hard,
     onFold: (info) => {
-      onFoldStep(index);
+      onFoldStep(index, info.progress);
       childOnFold?.(info);
     },
     onFlip: (info) => {
@@ -570,8 +602,45 @@ export const Book = factory<BookFactory>((_props) => {
   const setFaceRef = useRef(setFace);
   setFaceRef.current = setFace;
 
-  const handleFoldStep = useCallback((index: number) => {
+  /* --- Slide of a book with a cover --------------------------------- */
+
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const restShift = withCover ? restingShift(displayedTurned, total, width ?? 0) : 0;
+  const slide = withCover ? slideStyles(restShift) : null;
+
+  const slideTo = (shift: number) => {
+    const styles = slideStyles(shift);
+    Object.assign(viewportRef.current?.style ?? {}, styles.viewport);
+    Object.assign(stageRef.current?.style ?? {}, styles.stage);
+    Object.assign(frameRef.current?.style ?? {}, styles.frame);
+  };
+
+  // The slide goes with the page that turns, whoever turns it.
+  const slideWithTurn = (index: number, progress: number) => {
+    if (withCover) {
+      const after = index < displayedTurned ? displayedTurned - 1 : displayedTurned + 1;
+      const to = restingShift(after, total, width ?? 0);
+      if (to !== restShift) {
+        slideTo(restShift + ((to - restShift) * progress) / 100);
+      }
+    }
+  };
+  const slideWithTurnRef = useRef(slideWithTurn);
+  slideWithTurnRef.current = slideWithTurn;
+
+  // A page that falls back changes no state React would render the slide from.
+  const atRest = queueStep === null && foldingIndex === null;
+  useLayoutEffect(() => {
+    if (withCover && atRest) {
+      slideTo(restShift);
+    }
+  }, [withCover, atRest, restShift]);
+
+  const handleFoldStep = useCallback((index: number, progress: number) => {
     setFoldingIndex(index);
+    slideWithTurnRef.current(index, progress);
   }, []);
 
   const handleFlipStep = useCallback((index: number, nowFlipped: boolean) => {
@@ -610,20 +679,6 @@ export const Book = factory<BookFactory>((_props) => {
   const pageStyles = getStyles('page');
   const stablePageStyle = useShallowStableStyle(pageStyles.style);
 
-  // withCover: a CLOSED book (either end) is compact — the single visible
-  // page is centered on the play-zone instead of sitting in one half. The
-  // root slides by half a page as the cover opens/closes (CSS transition on
-  // transform, see Book.module.css; follows `turned`, the TARGET, so a
-  // programmatic turn slides in sync with the cover flip).
-  const coverShift =
-    withCover === true && total > 0
-      ? turned === 0
-        ? -(width ?? 0) / 2
-        : turned === total
-          ? (width ?? 0) / 2
-          : 0
-      : 0;
-
   return (
     <BookContext.Provider value={ctxValue}>
       <CurlWebglPoolContext.Provider value={poolHolderRef.current}>
@@ -640,67 +695,78 @@ export const Book = factory<BookFactory>((_props) => {
               handleKeyDown(event);
             }
           }}
-          {...getStyles('root', {
-            style: withCover === true ? { transform: `translateX(${coverShift}px)` } : undefined,
-          })}
+          {...getStyles('root')}
           {...rest}
-          mod={[{ disabled }, mod]}
+          mod={[{ disabled, cover: withCover }, mod]}
         >
+          {slide && (
+            <div
+              ref={frameRef}
+              {...getStyles('frame', { style: slide.frame })}
+              aria-hidden="true"
+            />
+          )}
           <VisuallyHidden aria-live="polite" aria-atomic="true">
             {announcement}
           </VisuallyHidden>
-          {sheets.map((child, index) => {
-            const flipped = index < effectiveTurned;
-            // While a fold is in flight (a user drag or a queue step), only that
-            // page stays interactive — a second simultaneous fold would fight it
-            // over the z-boost and break the one-page-in-flight invariant.
-            const inFlight = queueStep?.index ?? foldingIndex;
-            // Only the top of each half reacts to the pointer: `effectiveTurned`
-            // (right, turns forward) and `effectiveTurned - 1` (left, turns back).
-            const interactive =
-              !disabled &&
-              (index === effectiveTurned || index === effectiveTurned - 1) &&
-              (inFlight === null || inFlight === index);
-            // The in-between steps of a multi-page riffle (compressed
-            // stepTime) always turn with the FLAT fold: at riffle speed the
-            // curl is indistinguishable and the flat path needs no snapshots,
-            // so long riffles stay smooth. Only the final landing page
-            // (natural duration, stepTime undefined) turns with the book's
-            // variant — and the warm window above made sure its textures are
-            // ready.
-            const isStep = queueStep?.index === index;
-            return (
-              <BookSheet
-                key={child.key ?? index}
-                child={child}
-                index={index}
-                width={width}
-                height={height}
-                flipped={flipped}
-                visible={index === displayedTurned || index === displayedTurned - 1}
-                disabled={child.props.disabled || !interactive}
-                // Only the two top-of-stack pages keep their WebGL snapshots
-                // warm (a buried page never folds without surfacing first),
-                // so a big book pays for one warm spread, not one per page.
-                warm={
-                  !riffleWarmHold && (index === effectiveTurned || index === effectiveTurned - 1)
-                }
-                raised={inFlight === index}
-                total={total}
-                stepTime={isStep ? stepTime : undefined}
-                stepFlat={isStep && stepTime !== undefined}
-                // withCover: first and last pages are rigid covers; an
-                // explicit per-page `hard` always wins.
-                hard={
-                  child.props.hard ?? (withCover === true && (index === 0 || index === total - 1))
-                }
-                className={pageStyles.className}
-                style={stablePageStyle}
-                onFoldStep={handleFoldStep}
-                onFlipStep={handleFlipStep}
-              />
-            );
-          })}
+          <div ref={viewportRef} className={classes.layer} style={slide?.viewport}>
+            <div ref={stageRef} className={classes.layer} style={slide?.stage}>
+              {sheets.map((child, index) => {
+                const flipped = index < effectiveTurned;
+                // While a fold is in flight (a user drag or a queue step), only that
+                // page stays interactive — a second simultaneous fold would fight it
+                // over the z-boost and break the one-page-in-flight invariant.
+                const inFlight = queueStep?.index ?? foldingIndex;
+                // Only the top of each half reacts to the pointer: `effectiveTurned`
+                // (right, turns forward) and `effectiveTurned - 1` (left, turns back).
+                const interactive =
+                  !disabled &&
+                  (index === effectiveTurned || index === effectiveTurned - 1) &&
+                  (inFlight === null || inFlight === index);
+                // The in-between steps of a multi-page riffle (compressed
+                // stepTime) always turn with the FLAT fold: at riffle speed the
+                // curl is indistinguishable and the flat path needs no snapshots,
+                // so long riffles stay smooth. Only the final landing page
+                // (natural duration, stepTime undefined) turns with the book's
+                // variant — and the warm window above made sure its textures are
+                // ready.
+                const isStep = queueStep?.index === index;
+                return (
+                  <BookSheet
+                    key={child.key ?? index}
+                    child={child}
+                    index={index}
+                    width={width}
+                    height={height}
+                    flipped={flipped}
+                    visible={index === displayedTurned || index === displayedTurned - 1}
+                    disabled={child.props.disabled || !interactive}
+                    // Only the two top-of-stack pages keep their WebGL snapshots
+                    // warm (a buried page never folds without surfacing first),
+                    // so a big book pays for one warm spread, not one per page.
+                    warm={
+                      !riffleWarmHold &&
+                      (index === effectiveTurned || index === effectiveTurned - 1)
+                    }
+                    raised={inFlight === index}
+                    total={total}
+                    stepTime={isStep ? stepTime : undefined}
+                    stepFlat={isStep && stepTime !== undefined}
+                    // withCover: first and last pages are rigid covers; an
+                    // explicit per-page `hard` always wins.
+                    hard={
+                      child.props.hard ??
+                      (withCover === true && (index === 0 || index === total - 1))
+                    }
+                    className={pageStyles.className}
+                    style={stablePageStyle}
+                    onFoldStep={handleFoldStep}
+                    onFlipStep={handleFlipStep}
+                  />
+                );
+              })}
+            </div>
+          </div>
         </Box>
       </CurlWebglPoolContext.Provider>
     </BookContext.Provider>

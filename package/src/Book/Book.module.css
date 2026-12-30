@@ -15,16 +15,6 @@
      first/last page uncovers while turning. Transparent unless the
      `revealBackground` prop sets the variable. */
   background: var(--curl-reveal-background, transparent);
-  /* withCover compact-book slide (the closed book is centered, the open
-     spread is not): the inline translateX changes by ±W/2 around the first
-     and last turns. Inert otherwise — the transform never changes. */
-  transition: transform 450ms ease;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .root {
-    transition: none;
-  }
 }
 
 /* The book root is keyboard-focusable (arrows turn the pages): show the
@@ -32,6 +22,39 @@
 .root:focus-visible {
   outline: 2px solid var(--mantine-primary-color-filled);
   outline-offset: 2px;
+}
+
+/* The two boxes around the pages, both the size of the play-zone: the outer one
+   cuts, the inner one slides (`slideStyles` in Book.tsx). */
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* withCover: what is in view, one page when the book is closed and two when it
+   is open. It takes over the inside cover and the focus ring of the root, whose
+   box is always two pages wide. */
+.root[data-cover] {
+  background: none;
+}
+
+.root[data-cover]:focus-visible {
+  outline-color: transparent;
+}
+
+.frame {
+  position: absolute;
+  inset-block: 0;
+  border-radius: inherit;
+  background: var(--curl-reveal-background, transparent);
+  pointer-events: none;
+}
+
+.root:focus-visible > .frame {
+  outline: inherit;
+  outline-color: var(--mantine-primary-color-filled);
+  outline-offset: inherit;
 }
 
 .page {
