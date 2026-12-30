@@ -13,7 +13,17 @@ import {
   useProps,
   useStyles,
 } from '@mantine/core';
-import React, { lazy, Suspense, useCallback, useId, useMemo, useRef, useState } from 'react';
+import React, {
+  lazy,
+  Suspense,
+  useCallback,
+  useContext,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { BookSlideContext } from '../Book/Book.context';
 import { CurlFace, type CurlFaceAlign, type CurlFaceProps } from '../CurlFace/CurlFace';
 import {
   computeFoldShadow,
@@ -340,6 +350,7 @@ export const Curl = factory<CurlFactory>((_props) => {
     flipped: flippedProp,
     turnOrigin,
     rootRef,
+    slideRef: useContext(BookSlideContext),
     onFold,
     onFlip,
   });

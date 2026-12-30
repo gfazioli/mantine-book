@@ -24,21 +24,11 @@
   outline-offset: 2px;
 }
 
-/* The two boxes around the pages (`slideStyles` in Book.tsx). The outer one cuts
-   what would make the document scroll, so never on the side where the text starts,
-   which does not scroll: a cover landing there leaves the play-zone for a moment. */
-.viewport {
+/* The two boxes around the pages, both the size of the play-zone: the outer one
+   cuts, the inner one slides (`slideStyles` in Book.tsx). */
+.layer {
   position: absolute;
-  inset-block: 0;
-  inset-inline: -100% 0;
-  pointer-events: none;
-}
-
-/* The inner one slides, and is the play-zone. */
-.stage {
-  position: absolute;
-  inset-block: 0;
-  inset-inline: 50% 0;
+  inset: 0;
   pointer-events: none;
 }
 

@@ -210,6 +210,18 @@ describe('Curl release semantics', () => {
     expect(progress()).toBeGreaterThan(50);
   });
 
+  it('goes with the hand when the document scrolls sideways under it', () => {
+    const { root, onFold } = renderCurl();
+    const rect = jest.spyOn(root, 'getBoundingClientRect');
+    const scrollTo = (x: number) => rect.mockReturnValue({ left: -x, top: 0 } as DOMRect);
+    scrollTo(0);
+    firePointer(root, 'pointerdown', { clientX: W + 80, clientY: 300 });
+    scrollTo(60);
+    // 30 px past the spine, which is now 60 px further left.
+    firePointer(window, 'pointermove', { clientX: W - 60 - 30, clientY: 300 });
+    expect(onFold.mock.calls.at(-1)![0].progress).toBeCloseTo(((W + 30) / (2 * W)) * 100, 0);
+  });
+
   it('snaps back a slow short drag (under the threshold, not a swipe)', async () => {
     const { root, onFold, onFlip } = renderCurl();
     firePointer(root, 'pointerdown', { clientX: W + W, clientY: 300 });
